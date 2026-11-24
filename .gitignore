@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+target/
+*.class
+*.war
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

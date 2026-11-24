@@ -1,0 +1,3 @@
+package medibook;
+import jakarta.servlet.*; import jakarta.servlet.annotation.WebFilter; import jakarta.servlet.http.*; import java.io.IOException;
+@WebFilter("/*") public class SessionFilter implements Filter { public void doFilter(ServletRequest request,ServletResponse response,FilterChain chain)throws IOException,ServletException { HttpServletRequest req=(HttpServletRequest)request; String p=req.getServletPath(); if(p.equals("/login")||p.equals("/register")||p.endsWith(".jsp")&& (p.equals("/login.jsp")||p.equals("/register.jsp")||p.equals("/error.jsp"))||req.getSession(false)!=null&&req.getSession(false).getAttribute("patient_id")!=null){chain.doFilter(request,response);return;} ((HttpServletResponse)response).sendRedirect(req.getContextPath()+"/login.jsp"); } }

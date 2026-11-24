@@ -1,0 +1,2 @@
+<%@ page contentType="text/html; charset=UTF-8" %>
+<h1>Doctors</h1><form action="doctors"><input name="specialty" placeholder="Specialty"><button>Filter</button></form><p><!-- TODO: render doctor list from servlet attributes --></p>

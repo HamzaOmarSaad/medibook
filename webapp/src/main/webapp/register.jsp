@@ -1,0 +1,2 @@
+<%@ page contentType="text/html; charset=UTF-8" %>
+<h1>Register</h1><form method="post" action="register"><input name="name" placeholder="Name"><input name="email" placeholder="Email"><input name="phone" placeholder="Phone"><input name="password" type="password"><select name="insurance_plan_code"><option value="">None</option><option>BASIC</option><option>GOLD</option><option>STAFF</option></select><button>Register</button></form>
