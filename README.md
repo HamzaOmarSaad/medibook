@@ -1,6 +1,6 @@
-# MediBook-0
+# MediBook
 
-Clinic appointment system SOA skeleton. Change `TEAM_NUMBER = 0` in each service config and `TEAM_NUMBER=0` in the webapp config when the assigned team number is known.
+Clinic appointment system SOA skeleton. Set the team's number once in the root `team.properties` file. All five Flask services and the JSP webapp read that shared value. Rebuild the webapp WAR after changing it.
 
 ## Team ownership
 
@@ -32,6 +32,6 @@ Ports: Appointment 5001, Doctor 5002, Billing 5003, Patient 5004, Notification 5
 
 ## Webapp
 
-Build the Maven WAR with Java 17 (`mvn package`) and deploy `webapp/target/medibook.war` to Tomcat 10.x. Update `webapp/src/main/resources/config.properties` for team number and service URLs.
+Build the Maven WAR with Java 17 (`mvn package`) and deploy `webapp/target/medibook.war` to Tomcat 10.x. Service URLs are in `webapp/src/main/resources/config.properties`; the team number comes from the root `team.properties` file.
 
 All business endpoints are Phase 1 stubs and return the documented JSON TODO error until implemented.
