@@ -34,4 +34,4 @@ Ports: Appointment 5001, Doctor 5002, Billing 5003, Patient 5004, Notification 5
 
 Build the Maven WAR with Java 17 (`mvn package`) and deploy `webapp/target/medibook.war` to Tomcat 10.x. Service URLs are in `webapp/src/main/resources/config.properties`; the team number comes from the root `team.properties` file.
 
-All business endpoints are Phase 1 stubs and return the documented JSON TODO error until implemented.
+The Doctor & Schedule Phase 1 endpoints are implemented. Patient endpoints, Billing plan lookup, JSP request flows, and later appointment and notification integrations are still pending.
