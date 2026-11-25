@@ -1,4 +1,5 @@
 """Patient service settings."""
+import os
 import sys
 from pathlib import Path
 
@@ -7,6 +8,12 @@ from team_config import TEAM_NUMBER
 
 SERVICE_NAME = "patient"
 PORT = 5004
-DB_CONFIG = {"host": "localhost", "port": 3306, "user": "root", "password": "", "database": "clinic_system"}
+DB_CONFIG = {
+    "host": os.environ.get("CLINIC_DB_HOST", "localhost"),
+    "port": int(os.environ.get("CLINIC_DB_PORT", "3306")),
+    "user": os.environ.get("CLINIC_DB_USER", "clinic_user"),
+    "password": os.environ.get("CLINIC_DB_PASSWORD", ""),
+    "database": "clinic_system",
+}
 BILLING_BASE_URL = 'http://localhost:5003'
 APPOINTMENT_BASE_URL = 'http://localhost:5001'

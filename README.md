@@ -15,7 +15,7 @@ Clinic appointment system SOA skeleton. Set the team's number once in the root `
 
 ## Database
 
-Run `mysql -u root -p < database/schema.sql`, then `mysql -u root -p < database/sample_data.sql`.
+With MySQL 8.0 running, execute `powershell -ExecutionPolicy Bypass -File .\database\setup-local-mysql.ps1`. The script prompts for the local MySQL root password, creates the schema and sample data, generates a password for `clinic_user`, and stores it in the ignored `.env` file. Flask services load that local password automatically. Do not commit `.env`.
 
 ## Services
 
