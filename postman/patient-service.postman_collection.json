@@ -1,0 +1,493 @@
+{
+  "info": {
+    "name": "MediBook Patient Service API",
+    "description": "Complete requests for the Patient Service (default: http://localhost:5004). Run in order to register a patient, log in, inspect the profile and exercise patient endpoints. Registration creates real database records. The insured registration also requires Billing Service and a valid plan code (default BASIC); the appointments request also requires Appointment Service.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health"
+            },
+            "description": "GET /health. Expected 200 JSON: {\"service\":\"patient\",\"status\":\"UP\"}."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Patient service is UP\", function () { pm.expect(pm.response.json()).to.include({ service: \"patient\", status: \"UP\" }); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/health"
+            },
+            "description": "GET /api/health. Expected HTTP 200 with plain-text response: OK."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Body is OK\", function () { pm.expect(pm.response.text()).to.eql(\"OK\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Patient account",
+      "item": [
+        {
+          "name": "Register patient (without insurance)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sara Ahmed\",\n  \"email\": \"sara.{{$guid}}@example.com\",\n  \"phone\": \"01098765432\",\n  \"password\": \"secret1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/patients/register"
+            },
+            "description": "POST /api/patients/register. Required JSON fields: name (non-empty string), email (must contain @), phone (11 digits beginning 01), and password (at least 6 characters). insurance_plan_code is optional. This example omits insurance. Expected 201; the response contains patient_id, name, email, phone, insurance_plan_code, and completed_visits, never password_hash."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"Created patient fields are present and password is not returned\", function () { var patient = pm.response.json(); pm.expect(patient.patient_id).to.be.a(\"number\"); pm.expect(patient.name).to.eql(\"Sara Ahmed\"); pm.expect(patient.email).to.include(\"@example.com\"); pm.expect(patient.phone).to.eql(\"01098765432\"); pm.expect(patient.insurance_plan_code).to.eql(null); pm.expect(patient.completed_visits).to.eql(0); pm.expect(patient).not.to.have.property(\"password_hash\"); pm.collectionVariables.set(\"patient_id\", patient.patient_id); pm.collectionVariables.set(\"patient_email\", patient.email); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register patient (with insurance plan)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Omar Hassan\",\n  \"email\": \"omar.{{$guid}}@example.com\",\n  \"phone\": \"01123456789\",\n  \"password\": \"secret1\",\n  \"insurance_plan_code\": \"{{insurance_plan_code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/patients/register"
+            },
+            "description": "Same required fields as the uninsured registration, plus optional insurance_plan_code. Example uses BASIC; change the collection variable if needed. The service validates the plan through Billing Service. Expected 201 when the plan exists and Billing is available; response has the same patient shape with insurance_plan_code set."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"Insurance plan is included and password is not returned\", function () { var patient = pm.response.json(); pm.expect(patient.patient_id).to.be.a(\"number\"); pm.expect(patient.insurance_plan_code).to.eql(pm.collectionVariables.get(\"insurance_plan_code\")); pm.expect(patient.completed_visits).to.eql(0); pm.expect(patient).not.to.have.property(\"password_hash\"); pm.collectionVariables.set(\"patient_id\", patient.patient_id); pm.collectionVariables.set(\"patient_email\", patient.email); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{patient_email}}\",\n  \"password\": \"{{patient_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/patients/login"
+            },
+            "description": "POST /api/patients/login. Required JSON fields: email and password. Uses the email saved from the last successful registration. Expected 200: {\"patient_id\":123,\"name\":\"Omar Hassan\"}."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Login returns patient ID and name only\", function () { var result = pm.response.json(); pm.expect(result.patient_id).to.eql(Number(pm.collectionVariables.get(\"patient_id\"))); pm.expect(result.name).to.be.a(\"string\"); pm.expect(result).not.to.have.property(\"password_hash\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Patient profile and activity",
+      "item": [
+        {
+          "name": "Get patient profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/patients/{{patient_id}}",
+              "path": [
+                "api",
+                "patients",
+                "{{patient_id}}"
+              ]
+            },
+            "description": "GET /api/patients/{patient_id}. Path parameter patient_id is a positive integer; this request uses the ID saved during registration. Expected 200 profile fields: patient_id, name, email, phone, insurance_plan_code, completed_visits. Password data is never returned."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Profile has the documented fields and no password hash\", function () { var patient = pm.response.json(); [\"patient_id\", \"name\", \"email\", \"phone\", \"insurance_plan_code\", \"completed_visits\"].forEach(function (field) { pm.expect(patient).to.have.property(field); }); pm.expect(patient).not.to.have.property(\"password_hash\"); pm.expect(patient.patient_id).to.eql(Number(pm.collectionVariables.get(\"patient_id\"))); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List patient appointments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/patients/{{patient_id}}/appointments",
+              "path": [
+                "api",
+                "patients",
+                "{{patient_id}}",
+                "appointments"
+              ]
+            },
+            "description": "GET /api/patients/{patient_id}/appointments. Path parameter patient_id is a positive integer. No query parameters or request body. Expected 200: {\"patient\":{...profile fields...},\"appointments\":[...]}. Requires the Appointment Service to be available; missing patient returns 404 and downstream failure returns 503."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Response includes patient and appointments\", function () { var result = pm.response.json(); pm.expect(result.patient).to.be.an(\"object\"); pm.expect(result.patient.patient_id).to.eql(Number(pm.collectionVariables.get(\"patient_id\"))); pm.expect(result.appointments).to.be.an(\"array\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Increment completed visits",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/patients/{{patient_id}}/visits",
+              "path": [
+                "api",
+                "patients",
+                "{{patient_id}}",
+                "visits"
+              ]
+            },
+            "description": "PUT /api/patients/{patient_id}/visits. Path parameter patient_id is a positive integer. No request body or query parameters. Each successful request increments completed_visits by exactly one. Expected 200: {\"patient_id\":123,\"completed_visits\":1}. Re-running changes stored data again."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Visit count is returned\", function () { var result = pm.response.json(); pm.expect(result.patient_id).to.eql(Number(pm.collectionVariables.get(\"patient_id\"))); pm.expect(result.completed_visits).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Validation and error examples",
+      "item": [
+        {
+          "name": "Reject invalid registration fields",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"email\": \"not-an-email\",\n  \"phone\": \"12345\",\n  \"password\": \"123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/patients/register"
+            },
+            "description": "Negative example for POST /api/patients/register. Empty name, email without @, invalid phone format, and password shorter than 6 characters are rejected. Expected 400 VALIDATION_ERROR."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Error code is VALIDATION_ERROR\", function () { pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject duplicate registration email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Duplicate Example\",\n  \"email\": \"{{patient_email}}\",\n  \"phone\": \"01098765432\",\n  \"password\": \"secret1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/patients/register"
+            },
+            "description": "Negative example using the email from the most recent registration. Run after a successful registration. Expected 409 EMAIL_EXISTS."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"Error code is EMAIL_EXISTS\", function () { pm.expect(pm.response.json().error.code).to.eql(\"EMAIL_EXISTS\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject incorrect password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{patient_email}}\",\n  \"password\": \"incorrect-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/patients/login"
+            },
+            "description": "Negative example for POST /api/patients/login. Valid email with the wrong password returns 401 INVALID_CREDENTIALS."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"Error code is INVALID_CREDENTIALS\", function () { pm.expect(pm.response.json().error.code).to.eql(\"INVALID_CREDENTIALS\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get missing patient profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/patients/999999999"
+            },
+            "description": "Negative example for GET /api/patients/{patient_id}. Expected 404 NOT_FOUND."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Error code is NOT_FOUND\", function () { pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get appointments for missing patient",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/patients/999999999/appointments"
+            },
+            "description": "Negative example for GET /api/patients/{patient_id}/appointments. Patient existence is checked before calling Appointment Service. Expected 404 NOT_FOUND."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Error code is NOT_FOUND\", function () { pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Increment visits for missing patient",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/patients/999999999/visits"
+            },
+            "description": "Negative example for PUT /api/patients/{patient_id}/visits. No body is required. Expected 404 NOT_FOUND."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Error code is NOT_FOUND\", function () { pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5004",
+      "type": "string"
+    },
+    {
+      "key": "patient_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "patient_email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "patient_password",
+      "value": "secret1",
+      "type": "string"
+    },
+    {
+      "key": "insurance_plan_code",
+      "value": "BASIC",
+      "type": "string"
+    }
+  ]
+}

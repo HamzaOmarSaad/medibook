@@ -15,7 +15,7 @@ Clinic appointment system SOA skeleton. Set the team's number once in the root `
 
 ## Database
 
-With MySQL 8.0 running, execute `powershell -ExecutionPolicy Bypass -File .\database\setup-local-mysql.ps1`. The script prompts for the local MySQL root password, creates the schema and sample data, generates a password for `clinic_user`, and stores it in the ignored `.env` file. Flask services load that local password automatically. Do not commit `.env`.
+Each Flask service reads its own ignored `.env` file in `services/<service>/`. Configure `CLINIC_DB_HOST`, `CLINIC_DB_PORT`, `CLINIC_DB_USER`, and `CLINIC_DB_PASSWORD` there; process environment variables take precedence. With the Windows MySQL 8.0 service running, execute `powershell -ExecutionPolicy Bypass -File .\database\setup-local-mysql.ps1`. The script prompts for the MySQL root password, creates the schema and sample data, generates a password for `clinic_user`, and writes it to each service's `.env`. For MAMP, set the host and port in each service's `.env` to match its MySQL settings. Do not commit `.env` files.
 
 ## Services
 
@@ -32,7 +32,7 @@ Ports: Appointment 5001, Doctor 5002, Billing 5003, Patient 5004, Notification 5
 
 ### Doctor & Schedule API (port 5002)
 
-The Doctor service owns the `doctors` and `slots` tables. Start it from `services/doctor`; the local `.env` file supplies the database password:
+The Doctor service owns the `doctors` and `slots` tables. Start it from `services/doctor`; `services/doctor/.env` supplies its database settings:
 
 ```powershell
 .\.venv\Scripts\python.exe app.py
@@ -54,4 +54,4 @@ To test the service in Postman, import `postman/doctor-schedule-local-ready.post
 
 Build the Maven WAR with Java 17 (`mvn package`) and deploy `webapp/target/medibook.war` to Tomcat 10.x. Service URLs are in `webapp/src/main/resources/config.properties`; the team number comes from the root `team.properties` file.
 
-The Doctor & Schedule Phase 1 endpoints are implemented. Patient endpoints, Billing plan lookup, JSP request flows, and later appointment and notification integrations are still pending.
+The Doctor & Schedule Phase 1 endpoints, Patient endpoints, and Billing plan lookup are implemented. JSP request flows and the remaining billing, appointment, and notification integrations are still pending.

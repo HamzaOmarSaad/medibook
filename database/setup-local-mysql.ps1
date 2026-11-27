@@ -3,7 +3,12 @@ $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $mysqlService = Get-Service -Name "MySQL80" -ErrorAction SilentlyContinue
 $mysqlExe = Join-Path $env:ProgramFiles "MySQL\MySQL Server 8.0\bin\mysql.exe"
-$localEnvFile = Join-Path $projectRoot ".env"
+$serviceNames = @("appointment", "doctor", "billing", "patient", "notification")
+$serviceEnvFiles = @(
+    $serviceNames | ForEach-Object {
+        Join-Path (Join-Path $projectRoot "services\$_") ".env"
+    }
+)
 
 if (-not $mysqlService -or $mysqlService.Status -ne "Running") {
     throw "MySQL80 must be installed and running before database setup."
@@ -11,8 +16,10 @@ if (-not $mysqlService -or $mysqlService.Status -ne "Running") {
 if (-not (Test-Path -LiteralPath $mysqlExe)) {
     throw "mysql.exe was not found at the default MySQL 8.0 installation path."
 }
-if (Test-Path -LiteralPath $localEnvFile) {
-    throw "A local .env file already exists. Refusing to overwrite credentials."
+foreach ($envFile in $serviceEnvFiles) {
+    if ((Test-Path -LiteralPath $envFile) -and (Get-Item -LiteralPath $envFile).Length -gt 0) {
+        throw "A service .env file already contains settings. Refusing to overwrite: $envFile"
+    }
 }
 
 $secureRootPassword = Read-Host "Enter the MySQL root password" -AsSecureString
@@ -73,11 +80,13 @@ try {
         throw "clinic_system already exists. Refusing to overwrite existing data."
     }
 
-    [System.IO.File]::WriteAllText(
-        $localEnvFile,
-        "CLINIC_DB_PASSWORD=$appPassword`n",
-        [System.Text.UTF8Encoding]::new($false)
-    )
+    foreach ($envFile in $serviceEnvFiles) {
+        [System.IO.File]::WriteAllText(
+            $envFile,
+            "CLINIC_DB_PASSWORD=$appPassword`n",
+            [System.Text.UTF8Encoding]::new($false)
+        )
+    }
 
     $schemaSql = [System.IO.File]::ReadAllText((Join-Path $projectRoot "database\schema.sql"))
     Invoke-MySqlText -Sql $schemaSql | Out-Null
@@ -100,7 +109,7 @@ try {
     }
 
     Write-Output "MySQL $version is ready. clinic_system contains 5 doctors, 20 slots, and 3 insurance plans. clinic_user is configured."
-    Write-Output "The local database password is stored in .env and excluded from Git."
+    Write-Output "The local database password is stored in each service's .env and excluded from Git."
 }
 finally {
     Remove-Item Env:MYSQL_PWD -ErrorAction SilentlyContinue

@@ -137,4 +137,4 @@ For `CONFIRMED`, the Notification Service calls Appointment, Patient, and Doctor
 
 ## Current implementation status
 
-As of 2026-11-26, the Doctor & Schedule business endpoints are implemented and have been exercised locally. The other services currently expose their health routes, but their business endpoints are still TODO stubs or not registered. Phase 2 and Phase 3 endpoints are listed above for planning; they are not ready to pass these requests yet.
+As of 2026-11-26, the Doctor & Schedule business endpoints have been exercised locally. The Patient registration, login, profile, visits, and appointment-proxy endpoints are implemented, as is Billing plan lookup. Other business endpoints are still TODO stubs or not registered. Phase 2 and Phase 3 endpoints are listed above for planning; they are not ready to pass these requests yet.
