@@ -4,6 +4,7 @@ from datetime import date, timedelta
 import requests
 import mysql.connector
 from flask import jsonify
+from werkzeug.exceptions import HTTPException
 import config
 
 class ApiError(Exception):
@@ -13,12 +14,24 @@ class ApiError(Exception):
 def register_common(app):
     @app.errorhandler(ApiError)
     def api_error(e): return jsonify(error={"code":e.code,"message":e.message}), e.status
-    @app.errorhandler(400)
-    def bad_request(e): return jsonify(error={"code":"VALIDATION_ERROR","message":"Invalid request"}),400
-    @app.errorhandler(404)
-    def not_found(e): return jsonify(error={"code":"NOT_FOUND","message":"Resource not found"}),404
-    @app.errorhandler(405)
-    def method_not_allowed(e): return jsonify(error={"code":"VALIDATION_ERROR","message":"Method not allowed"}),405
+    @app.errorhandler(HTTPException)
+    def http_error(e):
+        status = e.code or 500
+        known_errors = {
+            400: ("VALIDATION_ERROR", "Invalid request"),
+            401: ("UNAUTHORIZED", "Authentication required"),
+            403: ("FORBIDDEN", "Request is not allowed"),
+            404: ("NOT_FOUND", "Resource not found"),
+            405: ("VALIDATION_ERROR", "Method not allowed"),
+            409: ("CONFLICT", "Request conflicts with the current resource state"),
+            413: ("VALIDATION_ERROR", "Request body is too large"),
+            415: ("VALIDATION_ERROR", "Unsupported request content type"),
+            422: ("VALIDATION_ERROR", "Request could not be processed"),
+        }
+        code, message = known_errors.get(
+            status, ("HTTP_ERROR", "HTTP request failed")
+        )
+        return jsonify(error={"code": code, "message": message}), status
     @app.errorhandler(mysql.connector.Error)
     def db_error(e): return jsonify(error={"code":"SERVICE_UNAVAILABLE","message":"Database unavailable"}),503
     @app.errorhandler(Exception)
