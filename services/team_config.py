@@ -27,3 +27,14 @@ _SETTINGS = {
 }
 
 TEAM_NUMBER = int(_SETTINGS["TEAM_NUMBER"])
+
+
+# Auto-load the .env from the current working directory (the service's own folder)
+# into os.environ when any service imports this module. Real environment variables
+# already set take precedence (setdefault), so this never overrides a CI/CD override.
+_cwd_env = Path(os.getcwd()) / ".env"
+if _cwd_env.exists():
+    for _line in _cwd_env.read_text(encoding="utf-8").splitlines():
+        if _line.strip() and not _line.lstrip().startswith("#") and "=" in _line:
+            _key, _val = _line.split("=", 1)
+            os.environ.setdefault(_key.strip(), _val.strip())
