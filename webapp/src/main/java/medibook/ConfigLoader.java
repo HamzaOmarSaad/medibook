@@ -28,7 +28,11 @@ public final class ConfigLoader {
     }
 
     public static int teamNumber() {
-        return Integer.parseInt(get("TEAM_NUMBER"));
+        return Integer.parseInt(get("TEAM_NUMBER").trim());
+    }
+
+    public static String clinicName() {
+        return "MediBook-" + teamNumber();
     }
 
     private ConfigLoader() {}
