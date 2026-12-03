@@ -13,6 +13,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign In | <c:out value="${clinicLabel}" /></title>
+  <t:headFonts />
   <link rel="stylesheet" href="<c:out value='${cssUrl}' />">
 </head>
 <body>
@@ -22,21 +23,21 @@
       subtitle="Sign in to browse specialists, inspect open time slots by date, and manage your visits across our clinic."
       footerNote="Patient Gateway · Service-Oriented Clinic Portal">
       <li>
-        <span class="step-badge">1</span>
+        <span class="step-badge">01</span>
         <div>
           <strong>Browse specialists</strong>
           <span>Filter doctors by department and compare consultation fees in EGP.</span>
         </div>
       </li>
       <li>
-        <span class="step-badge">2</span>
+        <span class="step-badge">02</span>
         <div>
           <strong>Inspect live availability</strong>
           <span>See open appointment slots grouped cleanly by clinic date.</span>
         </div>
       </li>
       <li>
-        <span class="step-badge">3</span>
+        <span class="step-badge">03</span>
         <div>
           <strong>Transparent insurance &amp; loyalty</strong>
           <span>Supports BASIC, GOLD, and STAFF plans alongside repeat-visit discounts.</span>
@@ -55,7 +56,7 @@
           </div>
         </c:if>
 
-        <form class="form-stack" method="post" action="<c:out value='${loginActionUrl}' />">
+        <form class="form-stack" id="login-form" method="post" action="<c:out value='${loginActionUrl}' />">
           <div class="form-field">
             <label for="login-email">Email address</label>
             <input class="input" id="login-email" name="email" type="email" required autocomplete="email" placeholder="sara@example.com">
@@ -63,10 +64,14 @@
 
           <div class="form-field">
             <label for="login-password">Password</label>
-            <input class="input" id="login-password" name="password" type="password" required autocomplete="current-password" placeholder="Enter your password">
+            <t:passwordField
+              id="login-password"
+              name="password"
+              autocomplete="current-password"
+              placeholder="Enter your password" />
           </div>
 
-          <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+          <button class="btn btn-primary btn-block" id="login-submit" type="submit">Sign in</button>
         </form>
 
         <p class="auth-switch">
@@ -75,5 +80,37 @@
       </div>
     </main>
   </div>
+
+  <script>
+    (function () {
+      var toggle = document.querySelector("[data-toggle-target]");
+      if (toggle) {
+        toggle.addEventListener("click", function () {
+          var input = document.getElementById(toggle.getAttribute("data-toggle-target"));
+          if (!input) return;
+          var nextVisible = input.type === "password";
+          input.type = nextVisible ? "text" : "password";
+          toggle.setAttribute("aria-pressed", String(nextVisible));
+          toggle.setAttribute("aria-label", nextVisible ? "Hide password" : "Show password");
+          toggle.setAttribute("title", nextVisible ? "Hide password" : "Show password");
+          input.focus({ preventScroll: true });
+        });
+      }
+
+      var form = document.getElementById("login-form");
+      var submitBtn = document.getElementById("login-submit");
+      if (form && submitBtn) {
+        form.addEventListener("submit", function () {
+          if (form.checkValidity()) {
+            var pw = document.getElementById("login-password");
+            if (pw) pw.type = "password";
+            submitBtn.classList.add("is-loading");
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Signing in...";
+          }
+        });
+      }
+    })();
+  </script>
 </body>
 </html>

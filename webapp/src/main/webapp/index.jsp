@@ -18,6 +18,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Doctors | <c:out value="${clinicLabel}" /></title>
+  <t:headFonts />
   <link rel="stylesheet" href="<c:out value='${cssUrl}' />">
 </head>
 <body>
@@ -26,18 +27,18 @@
   <main class="page-shell">
     <div class="page-header">
       <div>
-        <p class="page-eyebrow">Specialist Directory</p>
+        <p class="page-eyebrow"><c:out value="${clinicLabel}" /> &middot; Specialist Directory</p>
         <h1 class="page-title">Clinic Doctors</h1>
         <p class="page-subtitle">Choose a specialist to check open appointment slots and consultation fees.</p>
       </div>
       <span class="badge badge-slate tabular">
         <c:out value="${doctorCount}" />
         <c:choose>
-          <c:when test="${doctorCount == 1}">doctor</c:when>
-          <c:otherwise>doctors</c:otherwise>
+          <c:when test="${doctorCount == 1}">specialist</c:when>
+          <c:otherwise>specialists</c:otherwise>
         </c:choose>
         <c:if test="${not empty requestScope.selectedSpecialty}">
-          in <c:out value="${requestScope.selectedSpecialty}" />
+          &middot; <c:out value="${requestScope.selectedSpecialty}" />
         </c:if>
       </span>
     </div>
@@ -69,38 +70,43 @@
         <div class="empty-card">
           <h2>No doctors found</h2>
           <p class="page-subtitle">No specialists matched the selected filter.</p>
-          <div style="margin-top: 1.15rem;">
+          <div style="margin-top: 1.25rem;">
             <a class="btn btn-primary" href="<c:out value='${allDoctorsUrl}' />">Show all doctors</a>
           </div>
         </div>
       </c:when>
       <c:otherwise>
         <section class="doctor-grid" aria-label="Doctors list">
-          <c:forEach var="doc" items="${requestScope.doctors}">
+          <c:forEach var="doc" items="${requestScope.doctors}" varStatus="loop">
             <c:url var="doctorSlotsUrl" value="/slots">
               <c:param name="doctor_id" value="${doc.doctorId}" />
             </c:url>
-            <article class="doctor-card">
-              <div class="doctor-card-top">
-                <span class="badge badge-teal"><c:out value="${doc.specialty}" /></span>
-                <c:if test="${not empty doc.room}">
-                  <span class="badge badge-slate tabular">Room <c:out value="${doc.room}" /></span>
-                </c:if>
-              </div>
+            <div class="doctor-card-wrap">
+              <article class="doctor-card" style="animation-delay: <c:out value='${loop.index * 35}' />ms;">
+                <div class="doctor-card-top">
+                  <span class="badge badge-teal"><c:out value="${doc.specialty}" /></span>
+                  <c:if test="${not empty doc.room}">
+                    <span class="badge badge-slate tabular">Room <c:out value="${doc.room}" /></span>
+                  </c:if>
+                </div>
 
-              <div>
-                <h2 class="doctor-name"><c:out value="${doc.name}" /></h2>
-              </div>
+                <div class="doctor-identity">
+                  <span class="doctor-monogram" aria-hidden="true">
+                    <c:out value="${fn:toUpperCase(fn:substring(doc.specialty, 0, 2))}" />
+                  </span>
+                  <h2 class="doctor-name"><c:out value="${doc.name}" /></h2>
+                </div>
 
-              <div class="doctor-meta">
-                <span class="meta-label">Consultation fee</span>
-                <span class="fee-value tabular"><c:out value="${doc.formattedFee}" /></span>
-              </div>
+                <div class="doctor-meta">
+                  <span class="meta-label">Consultation fee</span>
+                  <span class="fee-value tabular"><c:out value="${doc.formattedFee}" /></span>
+                </div>
 
-              <a class="btn btn-primary btn-block" href="<c:out value='${doctorSlotsUrl}' />">
-                View available slots
-              </a>
-            </article>
+                <a class="btn btn-primary btn-block" href="<c:out value='${doctorSlotsUrl}' />">
+                  View available slots &rarr;
+                </a>
+              </article>
+            </div>
           </c:forEach>
         </section>
       </c:otherwise>
