@@ -1,57 +1,136 @@
 # MediBook
 
-Clinic appointment system SOA skeleton. Set the team's number once in the root `team.properties` file. All five Flask services and the JSP webapp read that shared value. Rebuild the webapp WAR after changing it.
+Clinic appointment system (IS434 Service-Oriented Architecture). Set the team's number once in [team.properties](team.properties) at the repository root. All five Flask services and the JSP webapp read that shared value. Rebuild the webapp WAR after changing it.
 
 ## Team ownership
 
-| Role | Name | ID | Owns |
-|---|---|---|---|
-| Doctor + DB | TBD | TBD | Doctor/schedule service and doctor/slot tables |
-| Patient | TBD | TBD | Patient service and patient table |
-| Billing | TBD | TBD | Billing service, plans, invoices |
-| Appointment | TBD | TBD | Appointment service and appointments table |
-| Notification | TBD | TBD | Notification service and notification log |
-| JSP | TBD | TBD | Jakarta JSP/Servlet webapp |
+| Role         | Name           | ID       | Owns                                           |
+| ------------ | -------------- | -------- | ---------------------------------------------- |
+| Doctor + DB  | Amr Khaled     | 20230271 | Doctor/schedule service and doctor/slot tables |
+| Patient      | Hamza Omar     | 20230127 | Patient service and patient table              |
+| Billing      | Mazen ElShazly | 20230579 | Billing service, plans, invoices               |
+| Appointment  | Ziyad ElHawary | 20230564 | Appointment service and appointments table     |
+| Notification | Hassan Momen   | 20231047 | Notification service and notification log      |
+| JSP          | Yassin Ibrahim | 20230463 | Jakarta JSP/Servlet webapp                     |
 
-## Database
+---
 
-Each Flask service reads its own ignored `.env` file in `services/<service>/`. Configure `CLINIC_DB_HOST`, `CLINIC_DB_PORT`, `CLINIC_DB_USER`, and `CLINIC_DB_PASSWORD` there; process environment variables take precedence. With the Windows MySQL 8.0 service running, execute `powershell -ExecutionPolicy Bypass -File .\database\setup-local-mysql.ps1`. The script prompts for the MySQL root password, creates the schema and sample data, generates a password for `clinic_user`, and writes it to each service's `.env`. For MAMP, set the host and port in each service's `.env` to match its MySQL settings. Do not commit `.env` files.
+## Prerequisites
 
-## Services
+1. **MySQL 8.0** (running as Windows service `MySQL80` on port `3306`)
+2. **Python 3.8+**
+3. **Java 17+** (JDK 17, 21, or 23)
+4. **Apache Maven** (or IntelliJ IDEA's built-in Maven)
+5. **Apache Tomcat 10.x** _(Tomcat 8/9 will **not** work — this project uses Jakarta EE 10 / `jakarta.servlet`)_
 
-From each `services/<service>` directory, create a virtual environment, activate it, install dependencies, and run the service:
+## 1. Database Setup (One-Time)
 
-```sh
-python -m venv .venv
-. .venv/bin/activate       # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-python app.py
-```
-
-Ports: Appointment 5001, Doctor 5002, Billing 5003, Patient 5004, Notification 5005.
-
-### Doctor & Schedule API (port 5002)
-
-The Doctor service owns the `doctors` and `slots` tables. Start it from `services/doctor`; `services/doctor/.env` supplies its database settings:
+Make sure **MySQL80** is running, then run from the repository root:
 
 ```powershell
-.\.venv\Scripts\python.exe app.py
+powershell -ExecutionPolicy Bypass -File .\database\setup-local-mysql.ps1
 ```
 
-| Method | Local URL | Result |
-|---|---|---|
-| GET | `http://localhost:5002/health` | Service health JSON |
-| GET | `http://localhost:5002/api/doctors?specialty=ENT` | Doctor list; specialty filter is optional |
-| GET | `http://localhost:5002/api/doctors/{doctor_id}` | One doctor; `404 NOT_FOUND` if missing |
-| GET | `http://localhost:5002/api/doctors/{doctor_id}/slots?date=2026-12-27` | Available slots, sorted by date and time; date is optional |
-| GET | `http://localhost:5002/api/slots/{slot_id}` | One slot with status |
-| PUT | `http://localhost:5002/api/slots/{slot_id}/reserve` | Books an available slot; `409 SLOT_NOT_AVAILABLE` if already booked |
-| PUT | `http://localhost:5002/api/slots/{slot_id}/release` | Makes a booked slot available; `409 INVALID_STATUS` if it is not booked |
+Enter your MySQL `root` password when prompted. This creates `clinic_system` (5 doctors, 20 slots, 3 insurance plans), creates `clinic_user`, and writes each service's ignored `.env` file.
 
-To test the service in Postman, import `postman/doctor-schedule-local-ready.postman_collection.json` and run the **Doctor and Schedule** folder in order. The collection uses `http://localhost:5002` directly and needs no Postman environment. Its reservation sequence ends by returning slot 1 to `AVAILABLE`. The assignment-wide endpoint URLs, request bodies, status codes, and expected response shapes are in `postman/assignment-api-test-guide.md`.
+### Safeguards / Troubleshooting (Database)
 
-## Webapp
+- **If `MySQL80` is stopped:** Open **Services** (`Win + R` → `services.msc`), find `MySQL80`, and click **Start** (or run `Start-Service MySQL80` in an Administrator PowerShell).
+- **If the script says `A service .env file already contains settings`:** The database was already set up earlier. If you want a fresh reset:
+  ```powershell
+  "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p -e "DROP DATABASE IF EXISTS clinic_system; DROP USER IF EXISTS 'clinic_user'@'localhost';"
+  Remove-Item services\*\.env -Force -ErrorAction SilentlyContinue
+  powershell -ExecutionPolicy Bypass -File .\database\setup-local-mysql.ps1
+  ```
+- **If MySQL runs on a non-default port (e.g. `3307`):** Add `CLINIC_DB_PORT=3307` to each `services/<service>/.env`.
 
-Build the Maven WAR with Java 17 (`mvn package`) and deploy `webapp/target/medibook.war` to Tomcat 10.x. Service URLs are in `webapp/src/main/resources/config.properties`; the team number comes from the root `team.properties` file.
+---
 
-The Doctor & Schedule Phase 1 endpoints, Patient endpoints, and Billing plan lookup are implemented. JSP request flows and the remaining billing, appointment, and notification integrations are still pending.
+## 2. Python Flask Microservices
+
+Each service runs on its own port:
+
+- Appointment: `5001`
+- Doctor & Schedule: `5002`
+- Billing: `5003`
+- Patient: `5004`
+- Notification: `5005`
+
+### First-Time Virtual Environment Setup (per service)
+
+Run this once inside each service folder (`appointment`, `doctor`, `billing`, `patient`, `notification`):
+
+```powershell
+cd services\doctor
+python -m venv .venv
+.\.venv\Scripts\pip install -r requirements.txt
+```
+
+### Start All Services at Once
+
+From the repository root, run:
+
+```cmd
+start-services.bat
+```
+
+This opens 5 labeled windows (one per service). `services/team_config.py` automatically loads each service's `.env` on startup.
+
+### Safeguards / Troubleshooting (Flask Services)
+
+- **If a window closes immediately after running `start-services.bat`:** That service's `.venv` hasn't been created or `requirements.txt` wasn't installed yet. Run the virtual environment setup above for that service.
+- **If you see `503 Database unavailable`:** Confirm `MySQL80` is running and that `services/<service>/.env` exists, then restart the service window.
+
+---
+
+| Method | Local URL                                                             | Result                                                                  |
+| ------ | --------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| GET    | `http://localhost:5002/health`                                        | Service health JSON                                                     |
+| GET    | `http://localhost:5002/api/doctors?specialty=ENT`                     | Doctor list; specialty filter is optional                               |
+| GET    | `http://localhost:5002/api/doctors/{doctor_id}`                       | One doctor; `404 NOT_FOUND` if missing                                  |
+| GET    | `http://localhost:5002/api/doctors/{doctor_id}/slots?date=2026-12-27` | Available slots, sorted by date and time; date is optional              |
+| GET    | `http://localhost:5002/api/slots/{slot_id}`                           | One slot with status                                                    |
+| PUT    | `http://localhost:5002/api/slots/{slot_id}/reserve`                   | Books an available slot; `409 SLOT_NOT_AVAILABLE` if already booked     |
+| PUT    | `http://localhost:5002/api/slots/{slot_id}/release`                   | Makes a booked slot available; `409 INVALID_STATUS` if it is not booked |
+
+## 3. Build & Run the JSP Webapp (Tomcat 10.x)
+
+### Build the WAR
+
+From the repository root:
+
+```powershell
+mvn -f webapp/pom.xml clean package
+```
+
+This outputs `webapp/target/medibook.war`.
+
+### Deploy & Start Tomcat 10.x
+
+1. Copy `webapp\target\medibook.war` into `<TOMCAT_10_HOME>\webapps\`. (`<TOMCAT_10_HOME>` is the directory of tomcat 10.x. e.g., D:\tools\apache-tomcat-10.1.62\)
+2. Start Tomcat:
+   ```cmd
+   "<TOMCAT_10_HOME>\bin\startup.bat"
+   ```
+3. Open `http://localhost:8080/medibook/` in your browser.
+
+### Safeguards / Troubleshooting (Java, Maven & Tomcat)
+
+- **If `mvn` is not recognized:**
+  - **Option A (Install Maven):** Run `winget install Apache.Maven` (or extract the Maven binary zip from https://maven.apache.org/download.cgi and add its `bin` folder to your User `Path`), then reopen your terminal.
+  - **Option B (No Maven install needed):** Open `webapp/pom.xml` in **IntelliJ IDEA** as a Maven project, open the **Maven** side panel → **Lifecycle** → double-click **package**.
+- **If `java` is not recognized or `JAVA_HOME` is missing:**
+  Set `JAVA_HOME` to your JDK folder (e.g. `C:\Users\<you>\.jdks\openjdk-23.0.1`) and add `%JAVA_HOME%\bin` to your User `Path`, then reopen your terminal.
+- **If Tomcat says `The CATALINA_HOME environment variable is not defined correctly`:**
+  Set `CATALINA_HOME` to your Tomcat 10 folder (and `JAVA_HOME` to your JDK):
+  ```powershell
+  [Environment]::SetEnvironmentVariable("CATALINA_HOME", "C:\path\to\apache-tomcat-10.1.x", "User")
+  [Environment]::SetEnvironmentVariable("JAVA_HOME", "C:\path\to\jdk", "User")
+  ```
+  Then open a new terminal and run `startup.bat` again.
+- **If you get `404` or `jakarta.servlet` errors in Tomcat:** Make sure you are using **Tomcat 10.x**, not Tomcat 8.x or 9.x.
+- **If you get `503` on registration with an insurance plan:** Make sure the **Billing** service (`:5003`) is running alongside **Patient** (`:5004`).
+
+## 4. Postman Collections
+
+Import `postman/doctor-schedule-local-ready.postman_collection.json` to test Doctor & Schedule (`http://localhost:5002`) directly. See `postman/assignment-api-test-guide.md` for endpoint payloads and expected status codes.

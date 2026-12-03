@@ -31,6 +31,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Service Notice | <c:out value="${clinicLabel}" /></title>
+  <t:headFonts />
   <link rel="stylesheet" href="<c:out value='${cssUrl}' />">
 </head>
 <body>

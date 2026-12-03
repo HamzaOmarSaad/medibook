@@ -21,6 +21,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><c:out value="${requestScope.doctor.name}" /> Slots | <c:out value="${clinicLabel}" /></title>
+  <t:headFonts />
   <link rel="stylesheet" href="<c:out value='${cssUrl}' />">
 </head>
 <body>
@@ -62,12 +63,12 @@
       </form>
     </section>
 
-    <div id="slot-selection-banner" class="selection-banner" role="status" aria-live="polite" hidden>
+    <div id="slot-selection-banner" class="selection-dock" role="status" aria-live="polite" hidden>
       <div>
         <p class="selection-title" id="slot-selection-title">Selected slot</p>
         <p class="selection-note" id="slot-selection-note">Price breakdown &amp; booking confirmation connect here in Phase 2.</p>
       </div>
-      <button class="btn btn-ghost btn-sm" type="button" id="clear-slot-selection">Clear selection</button>
+      <button class="btn btn-secondary btn-sm" type="button" id="clear-slot-selection">Clear selection</button>
     </div>
 
     <c:choose>
@@ -84,7 +85,7 @@
               </c:otherwise>
             </c:choose>
           </p>
-          <div style="margin-top: 1.15rem;">
+          <div style="margin-top: 1.25rem;">
             <c:choose>
               <c:when test="${not empty requestScope.selectedDate}">
                 <a class="btn btn-primary" href="<c:out value='${clearDateUrl}' />">Show all dates</a>
@@ -97,8 +98,8 @@
         </div>
       </c:when>
       <c:otherwise>
-        <c:forEach var="group" items="${requestScope.dateGroups}">
-          <section class="slot-date-group" aria-label="Slots on <c:out value='${group.date}' />">
+        <c:forEach var="group" items="${requestScope.dateGroups}" varStatus="loop">
+          <section class="slot-date-group" style="animation-delay: <c:out value='${loop.index * 45}' />ms;" aria-label="Slots on <c:out value='${group.date}' />">
             <div class="slot-date-header">
               <h2 class="slot-date-title tabular"><c:out value="${group.date}" /></h2>
               <span class="badge badge-slate tabular">
@@ -129,6 +130,7 @@
                       <button
                         class="btn btn-primary btn-sm select-slot-btn"
                         type="button"
+                        aria-pressed="false"
                         data-slot-id="<c:out value='${slot.slotId}' />"
                         data-slot-date="<c:out value='${slot.slotDate}' />"
                         data-start-time="<c:out value='${slot.startTime}' />">
@@ -158,6 +160,7 @@
         });
         buttons.forEach(function (btn) {
           btn.textContent = "Select slot";
+          btn.setAttribute("aria-pressed", "false");
         });
         if (banner) {
           banner.hidden = true;
@@ -166,7 +169,11 @@
 
       buttons.forEach(function (btn) {
         btn.addEventListener("click", function () {
+          var alreadySelected = btn.getAttribute("aria-pressed") === "true";
           clearSelection();
+          if (alreadySelected) {
+            return;
+          }
           var slotId = btn.getAttribute("data-slot-id");
           var slotDate = btn.getAttribute("data-slot-date");
           var startTime = btn.getAttribute("data-start-time");
@@ -175,6 +182,7 @@
             row.classList.add("slot-row-selected");
           }
           btn.textContent = "Selected";
+          btn.setAttribute("aria-pressed", "true");
           if (titleEl && banner) {
             titleEl.textContent = "Selected Slot #" + slotId + " — " + slotDate + " at " + startTime;
             banner.hidden = false;

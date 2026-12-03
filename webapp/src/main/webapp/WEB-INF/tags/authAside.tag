@@ -17,7 +17,7 @@
       <span><c:out value="${clinicLabel}" /></span>
     </div>
 
-    <h1 class="auth-aside-title" style="margin-top: 2rem;"><c:out value="${headline}" /></h1>
+    <h1 class="auth-aside-title"><c:out value="${headline}" /></h1>
     <p class="auth-aside-copy"><c:out value="${subtitle}" /></p>
 
     <ol class="auth-steps">
