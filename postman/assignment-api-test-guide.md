@@ -32,6 +32,12 @@ All endpoints return JSON. The error envelope is:
 
 Money is a JSON number rounded to two decimal places. Dates use `YYYY-MM-DD`; times use `HH:MM`. Password hashes must never appear in responses.
 
+## Phase 2 Postman collection
+
+Import [`medibook-2-phase2.postman_collection.json`](medibook-2-phase2.postman_collection.json) into Postman. Its collection variables default to the five local service ports and can be edited if your setup differs. Run the numbered folders in order: the collection registers three fresh test patients, selects an available slot for seeded doctor 1, checks the Team 2 quotes, books an appointment, then verifies its invoice and EMAIL/SMS logs.
+
+The direct invoice lifecycle uses a unique synthetic appointment ID because the invoice table does not enforce an appointment foreign key; it leaves that test invoice cancelled. The optional direct notification request adds an extra EMAIL/SMS pair for the booking. Manual service-failure requests are skipped by default. To run one, set the collection variable `run_fault_injection` to `true`, stop the dependency named in that request, run it by itself, and restart the service afterward.
+
 ## Health endpoints
 
 Run one health request per service:
@@ -135,6 +141,6 @@ Booking flow must validate positive IDs and all four fields, verify patient, ver
 
 For `CONFIRMED`, the Notification Service calls Appointment, Patient, and Doctor & Schedule; for that type only, it also calls Billing for the invoice total. It prints an EMAIL and an SMS to the console. The assignment's sample uses clinic name `MediBook-7` because its example team number is 7.
 
-## Current implementation status
+## Running and recording verification
 
-As of 2026-11-26, the Doctor & Schedule business endpoints have been exercised locally. The Patient registration, login, profile, visits, and appointment-proxy endpoints are implemented, as is Billing plan lookup. Other business endpoints are still TODO stubs or not registered. Phase 2 and Phase 3 endpoints are listed above for planning; they are not ready to pass these requests yet.
+The Phase 2 collection contains runnable success and error cases; its presence is not evidence that the requests have been run. Use Postman's Collection Runner with MySQL and all five services running for the normal flow, then save or export the run results with the submission evidence. Run the skipped fault-injection requests separately because they require stopping a dependency.

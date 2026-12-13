@@ -1,0 +1,14 @@
+<%@ page contentType="text/html;charset=UTF-8" language="java" pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="t" tagdir="/WEB-INF/tags" %>
+<c:set var="clinicLabel" value="${not empty applicationScope.clinicName ? applicationScope.clinicName : 'MediBook'}" />
+<c:url var="cssUrl" value="/assets/styles.css" />
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Review appointment | <c:out value="${clinicLabel}" /></title><t:headFonts /><link rel="stylesheet" href="<c:out value='${cssUrl}' />"></head>
+<body><t:navbar activeNav="doctors" /><main class="page-shell booking-shell">
+  <p class="page-eyebrow">Appointment review</p><h1 class="page-title">Review your visit</h1><p class="page-subtitle">Check the appointment and price before confirming.</p>
+  <nav class="booking-steps" aria-label="Booking progress"><span>Choose a time</span><b aria-current="step">Review price</b><span>Confirmed</span></nav>
+  <div class="booking-layout"><section class="appointment-folio"><p class="folio-label">Your appointment</p><h2><c:out value="${requestScope.doctor.name}" /></h2><p><c:out value="${requestScope.doctor.specialty}" /> · Room <c:out value="${requestScope.doctor.room}" /></p><div class="folio-time"><span><c:out value="${requestScope.slot.slotDate}" /></span><strong><c:out value="${requestScope.slot.startTime}" /></strong></div></section>
+  <section class="price-card"><h2>Price breakdown</h2><dl class="price-breakdown"><div><dt>Consultation</dt><dd><c:out value="${requestScope.quote.formattedConsultationFee}" /></dd></div><div><dt>Loyalty discount</dt><dd>−<c:out value="${requestScope.quote.formattedLoyaltyDiscount}" /></dd></div><div><dt>Insurance coverage</dt><dd>−<c:out value="${requestScope.quote.formattedInsuranceCovered}" /></dd></div><div><dt>Booking fee</dt><dd><c:out value="${requestScope.quote.formattedBookingFee}" /></dd></div></dl><div class="price-total"><span>Amount due</span><strong><c:out value="${requestScope.quote.formattedTotal}" /></strong></div>
+  <form method="post" action="${pageContext.request.contextPath}/booking/confirm"><input type="hidden" name="doctor_id" value="<c:out value='${requestScope.doctor.doctorId}' />"><input type="hidden" name="slot_id" value="<c:out value='${requestScope.slot.slotId}' />"><label class="reason-label" for="reason">Reason for visit <span>Optional</span></label><textarea id="reason" name="reason" maxlength="255" rows="3" class="input" placeholder="Share a brief note for your doctor"></textarea><button class="btn btn-primary btn-block" type="submit">Confirm appointment</button></form>
+  <a class="booking-back" href="${pageContext.request.contextPath}/slots?doctor_id=${requestScope.doctor.doctorId}">Back to available times</a></section></div>
+</main></body></html>

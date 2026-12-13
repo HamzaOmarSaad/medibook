@@ -1,0 +1,2235 @@
+{
+  "info": {
+    "name": "MediBook Team 2 - Phase 2 Booking Verification",
+    "description": "Phase 2 end-to-end verification for Billing quotes/invoices, Appointment booking and GETs, and Notification send/list. Run folders in order: Health, Patient test data, Doctor and slot setup, Billing quotes, Billing invoice lifecycle, Appointment booking, Booked invoice, Notifications. Team 2 settings in team.properties produce a 22 EGP booking fee and a loyalty threshold of 5 visits; the quote checks use new patients with 0 visits and the seeded 600 EGP doctor. This collection creates test patients, a real booking/invoice, notification logs, and one cancelled synthetic invoice. The optional direct notification request adds a second EMAIL/SMS pair. Manual fault-injection requests are skipped unless run_fault_injection is set to true; stop the named dependency before running one. Never run fault-injection requests as part of the normal collection run.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "appointment_url",
+      "value": "http://127.0.0.1:5001",
+      "type": "string"
+    },
+    {
+      "key": "doctor_url",
+      "value": "http://127.0.0.1:5002",
+      "type": "string"
+    },
+    {
+      "key": "billing_url",
+      "value": "http://127.0.0.1:5003",
+      "type": "string"
+    },
+    {
+      "key": "patient_url",
+      "value": "http://127.0.0.1:5004",
+      "type": "string"
+    },
+    {
+      "key": "notification_url",
+      "value": "http://127.0.0.1:5005",
+      "type": "string"
+    },
+    {
+      "key": "doctor_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "patient_password",
+      "value": "secret1",
+      "type": "string"
+    },
+    {
+      "key": "patient_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "patient_email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "patient_no_insurance_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "patient_basic_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "patient_gold_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "slot_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "appointment_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "invoice_probe_appointment_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "fault_slot_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "run_fault_injection",
+      "value": "false",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "0 - Health checks",
+      "description": "All five Flask services should return HTTP 200 and status UP.",
+      "item": [
+        {
+          "name": "Appointment health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{appointment_url}}/health"
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('service reports UP', function () { pm.expect(pm.response.json().status).to.eql('UP'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Doctor & Schedule health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{doctor_url}}/health"
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('service reports UP', function () { pm.expect(pm.response.json().status).to.eql('UP'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Billing health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{billing_url}}/health"
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('service reports UP', function () { pm.expect(pm.response.json().status).to.eql('UP'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patient health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{patient_url}}/health"
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('service reports UP', function () { pm.expect(pm.response.json().status).to.eql('UP'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Notification health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{notification_url}}/health"
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('service reports UP', function () { pm.expect(pm.response.json().status).to.eql('UP'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 - Create Phase 2 test patients",
+      "description": "Creates fresh patients through the Patient API (no insurance, BASIC, GOLD), then verifies login. Re-running creates additional unique email records.",
+      "item": [
+        {
+          "name": "Register No Insurance Patient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{patient_url}}/api/patients/register"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Phase 2 No Insurance Patient\",\n  \"email\": \"p2.no.insurance.patient.{$guid}@example.com\",\n  \"phone\": \"01000000001\",\n  \"password\": \"{{patient_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "const d=pm.response.json();",
+                  "pm.test('created patient id saved to patient_no_insurance_id', function () { pm.expect(d.patient_id).to.be.a('number'); pm.collectionVariables.set('patient_no_insurance_id', String(d.patient_id)); });",
+                  "pm.test('password hash is not returned', function () { pm.expect(d).not.to.have.property('password_hash'); });",
+                  "pm.collectionVariables.set('patient_email', d.email);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register BASIC Patient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{patient_url}}/api/patients/register"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Phase 2 BASIC Patient\",\n  \"email\": \"p2.basic.patient.{$guid}@example.com\",\n  \"phone\": \"01000000001\",\n  \"password\": \"{{patient_password}}\",\n  \"insurance_plan_code\": \"BASIC\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "const d=pm.response.json();",
+                  "pm.test('created patient id saved to patient_basic_id', function () { pm.expect(d.patient_id).to.be.a('number'); pm.collectionVariables.set('patient_basic_id', String(d.patient_id)); });",
+                  "pm.test('password hash is not returned', function () { pm.expect(d).not.to.have.property('password_hash'); });",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register GOLD Patient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{patient_url}}/api/patients/register"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Phase 2 GOLD Patient\",\n  \"email\": \"p2.gold.patient.{$guid}@example.com\",\n  \"phone\": \"01000000001\",\n  \"password\": \"{{patient_password}}\",\n  \"insurance_plan_code\": \"GOLD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "const d=pm.response.json();",
+                  "pm.test('created patient id saved to patient_gold_id', function () { pm.expect(d.patient_id).to.be.a('number'); pm.collectionVariables.set('patient_gold_id', String(d.patient_id)); });",
+                  "pm.test('password hash is not returned', function () { pm.expect(d).not.to.have.property('password_hash'); });",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in test patient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{patient_url}}/api/patients/login"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{patient_email}}\",\n  \"password\": \"{{patient_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "const d=pm.response.json(); pm.collectionVariables.set('patient_id', String(d.patient_id));",
+                  "pm.test('login returns patient id and name', function () { pm.expect(d.patient_id).to.be.a('number'); pm.expect(d.name).to.be.a('string'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 - Doctor and slot setup",
+      "description": "Uses seeded doctor 1 (Dr. Mona Khaled, 600 EGP) and dynamically selects an AVAILABLE slot.",
+      "item": [
+        {
+          "name": "Get booking doctor",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{doctor_url}}/api/doctors/{{doctor_id}}"
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('doctor id matches collection setting', function () { pm.expect(pm.response.json().doctor_id).to.eql(Number(pm.collectionVariables.get('doctor_id'))); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Find an available slot",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{doctor_url}}/api/doctors/{{doctor_id}}/slots"
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "const slots=pm.response.json(); const slot=slots.find(s=>s.status==='AVAILABLE');",
+                  "pm.test('an available slot exists', function () { pm.expect(slot, 'No available slot for doctor_id').to.exist; });",
+                  "if (slot) { pm.collectionVariables.set('slot_id', String(slot.slot_id)); }",
+                  "pm.test('selected slot belongs to configured doctor', function () { if(slot) pm.expect(slot.doctor_id).to.eql(Number(pm.collectionVariables.get('doctor_id'))); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3 - Billing quote calculations and errors",
+      "description": "Checks no insurance, BASIC cap, GOLD coverage, and validation/not-found errors. Expected totals assume Team 2 and 0 completed visits.",
+      "item": [
+        {
+          "name": "Quote - no insurance",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/quote"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": \"{{patient_no_insurance_id}}\",\n  \"doctor_id\": \"{{doctor_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "const d=pm.response.json();",
+                  "pm.test('correct Team 2 price breakdown (fee 600, booking fee 22)', function () { pm.expect(Number(d.consultation_fee)).to.eql(600); pm.expect(Number(d.loyalty_discount)).to.eql(0); pm.expect(Number(d.insurance_covered)).to.eql(0); pm.expect(Number(d.booking_fee)).to.eql(22); pm.expect(Number(d.total)).to.eql(622); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quote - BASIC coverage cap",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/quote"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": \"{{patient_basic_id}}\",\n  \"doctor_id\": \"{{doctor_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "const d=pm.response.json();",
+                  "pm.test('correct Team 2 price breakdown (fee 600, booking fee 22)', function () { pm.expect(Number(d.consultation_fee)).to.eql(600); pm.expect(Number(d.loyalty_discount)).to.eql(0); pm.expect(Number(d.insurance_covered)).to.eql(200); pm.expect(Number(d.booking_fee)).to.eql(22); pm.expect(Number(d.total)).to.eql(422); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quote - GOLD coverage",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/quote"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": \"{{patient_gold_id}}\",\n  \"doctor_id\": \"{{doctor_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "const d=pm.response.json();",
+                  "pm.test('correct Team 2 price breakdown (fee 600, booking fee 22)', function () { pm.expect(Number(d.consultation_fee)).to.eql(600); pm.expect(Number(d.loyalty_discount)).to.eql(0); pm.expect(Number(d.insurance_covered)).to.eql(480); pm.expect(Number(d.booking_fee)).to.eql(22); pm.expect(Number(d.total)).to.eql(142); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quote rejects missing patient_id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/quote"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"doctor_id\": \"{{doctor_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error code VALIDATION_ERROR', function () { pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quote rejects unknown patient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/quote"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": 999999999,\n  \"doctor_id\": \"{{doctor_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('error code NOT_FOUND', function () { pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quote rejects unknown doctor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/quote"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": \"{{patient_no_insurance_id}}\",\n  \"doctor_id\": 999999999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('error code NOT_FOUND', function () { pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4 - Billing invoice lifecycle",
+      "description": "Direct invoice endpoint checks, including duplicate-state errors. The standalone probe uses a unique synthetic appointment_id because invoice table has no appointment foreign key.",
+      "item": [
+        {
+          "name": "Create standalone invoice probe (uses an unused synthetic appointment id)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/invoices"
+            },
+            "description": "Isolated check of Billing POST /invoices. The schema has no appointment foreign key, so this uses a unique synthetic appointment_id. It leaves a CANCELLED test invoice after the lifecycle requests below.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appointment_id\": \"{{invoice_probe_appointment_id}}\",\n  \"patient_id\": \"{{patient_no_insurance_id}}\",\n  \"doctor_id\": \"{{doctor_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id=Math.floor(Date.now()/1000)+Math.floor(Math.random()*1000); pm.collectionVariables.set('invoice_probe_appointment_id',String(id));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "const d=pm.response.json(); pm.test('invoice is issued', function () { pm.expect(d.status).to.eql('ISSUED'); pm.expect(Number(d.total)).to.eql(622); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get standalone invoice probe",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/invoices/{{invoice_probe_appointment_id}}"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "200",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel standalone invoice probe",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/invoices/{{invoice_probe_appointment_id}}/cancel"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "200",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('invoice status is CANCELLED', function () { pm.expect(pm.response.json().status).to.eql('CANCELLED'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject cancelling the invoice twice",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/invoices/{{invoice_probe_appointment_id}}/cancel"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "409",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP INVALID_STATUS', function () { pm.response.to.have.status(INVALID_STATUS); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get missing invoice",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/invoices/999999999"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "404",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP NOT_FOUND', function () { pm.response.to.have.status(NOT_FOUND); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel missing invoice",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/invoices/999999999/cancel"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "404",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP NOT_FOUND', function () { pm.response.to.have.status(NOT_FOUND); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create invoice rejects missing appointment_id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/invoices"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": \"{{patient_no_insurance_id}}\",\n  \"doctor_id\": \"{{doctor_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error code VALIDATION_ERROR', function () { pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create invoice rejects unknown patient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/invoices"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appointment_id\": \"{{invoice_probe_appointment_id}}\",\n  \"patient_id\": 999999999,\n  \"doctor_id\": \"{{doctor_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('error code NOT_FOUND', function () { pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create invoice rejects unknown doctor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/invoices"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appointment_id\": \"{{invoice_probe_appointment_id}}\",\n  \"patient_id\": \"{{patient_no_insurance_id}}\",\n  \"doctor_id\": 999999999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('error code NOT_FOUND', function () { pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5 - Appointment booking and GET endpoints",
+      "description": "Runs invalid booking cases before one valid end-to-end booking with reason=null, then reads and retries the appointment.",
+      "item": [
+        {
+          "name": "Book rejects omitted reason key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/book"
+            },
+            "description": "The browser treats reason as optional by sending JSON null. The API contract still requires the reason key to be present.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": \"{{patient_id}}\",\n  \"doctor_id\": \"{{doctor_id}}\",\n  \"slot_id\": \"{{slot_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error code VALIDATION_ERROR', function () { pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Book rejects invalid IDs",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/book"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": 0,\n  \"doctor_id\": \"{{doctor_id}}\",\n  \"slot_id\": \"{{slot_id}}\",\n  \"reason\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error code VALIDATION_ERROR', function () { pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Book rejects unknown patient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/book"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": 999999999,\n  \"doctor_id\": \"{{doctor_id}}\",\n  \"slot_id\": \"{{slot_id}}\",\n  \"reason\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('error code NOT_FOUND', function () { pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Book rejects unknown slot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/book"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": \"{{patient_id}}\",\n  \"doctor_id\": \"{{doctor_id}}\",\n  \"slot_id\": 999999999,\n  \"reason\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('error code NOT_FOUND', function () { pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Book rejects slot belonging to another doctor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/book"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": \"{{patient_id}}\",\n  \"doctor_id\": 2,\n  \"slot_id\": \"{{slot_id}}\",\n  \"reason\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error code VALIDATION_ERROR', function () { pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Book appointment (reason intentionally null)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/book"
+            },
+            "description": "Successful end-to-end Phase 2 booking. Appointment service reserves the slot, persists appointment and invoice, and asks Notification to send EMAIL and SMS.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": \"{{patient_id}}\",\n  \"doctor_id\": \"{{doctor_id}}\",\n  \"slot_id\": \"{{slot_id}}\",\n  \"reason\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "const d=pm.response.json();",
+                  "pm.test('appointment confirmed', function () { pm.expect(d.status).to.eql('CONFIRMED'); });",
+                  "pm.test('notification sent', function () { pm.expect(d.notification).to.eql('SENT'); });",
+                  "pm.test('Team 2 amount due is correct', function () { pm.expect(Number(d.invoice.total)).to.eql(622); pm.expect(Number(d.invoice.booking_fee)).to.eql(22); });",
+                  "pm.collectionVariables.set('appointment_id',String(d.appointment_id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get created appointment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/{{appointment_id}}"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "200",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List appointments for test patient",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments?patient_id={{patient_id}}"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "200",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "const rows=pm.response.json(); const id=String(pm.collectionVariables.get('appointment_id'));",
+                  "pm.test('list includes the created appointment', function () { pm.expect(rows.some(a=>String(a.appointment_id)===id)).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get missing appointment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/999999999"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "404",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP NOT_FOUND', function () { pm.response.to.have.status(NOT_FOUND); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List appointments rejects missing patient_id",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "400",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP VALIDATION_ERROR', function () { pm.response.to.have.status(VALIDATION_ERROR); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject booking an already reserved slot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/book"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": \"{{patient_id}}\",\n  \"doctor_id\": \"{{doctor_id}}\",\n  \"slot_id\": \"{{slot_id}}\",\n  \"reason\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', function () { pm.response.to.have.status(409); });",
+                  "pm.test('error code SLOT_NOT_AVAILABLE', function () { pm.expect(pm.response.json().error.code).to.eql('SLOT_NOT_AVAILABLE'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Book rejects reason over 255 characters",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/book"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": \"{{patient_id}}\",\n  \"doctor_id\": \"{{doctor_id}}\",\n  \"slot_id\": \"{{slot_id}}\",\n  \"reason\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error code VALIDATION_ERROR', function () { pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List appointments rejects invalid patient_id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments?patient_id=0"
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error code VALIDATION_ERROR', function () { pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6 - Invoice created by appointment booking",
+      "description": "Verifies the automatic invoice and duplicate invoice conflict.",
+      "item": [
+        {
+          "name": "Get invoice created by booking",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/invoices/{{appointment_id}}"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "200",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('booking invoice matches quote', function () { pm.expect(pm.response.json().status).to.eql('ISSUED'); pm.expect(Number(pm.response.json().total)).to.eql(622); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject duplicate invoice for booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/invoices"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appointment_id\": \"{{appointment_id}}\",\n  \"patient_id\": \"{{patient_id}}\",\n  \"doctor_id\": \"{{doctor_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', function () { pm.response.to.have.status(409); });",
+                  "pm.test('error code INVOICE_EXISTS', function () { pm.expect(pm.response.json().error.code).to.eql('INVOICE_EXISTS'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7 - Notification endpoints and persisted logs",
+      "description": "Checks EMAIL/SMS rows created by booking, direct appointment notification history, send, and validation errors.",
+      "item": [
+        {
+          "name": "List notifications for test patient",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{notification_url}}/api/notifications?patient_id={{patient_id}}"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "200",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "const rows=pm.response.json(); const appt=String(pm.collectionVariables.get('appointment_id')); const channels=rows.filter(n=>String(n.appointment_id)===appt).map(n=>n.channel);",
+                  "pm.test('booking created EMAIL and SMS log rows', function () { pm.expect(channels).to.include('EMAIL'); pm.expect(channels).to.include('SMS'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List notifications for created appointment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{notification_url}}/api/notifications/appointments/{{appointment_id}}"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "200",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "const rows=pm.response.json(); pm.test('appointment has both channels logged', function () { const channels=rows.map(n=>n.channel); pm.expect(channels).to.include('EMAIL'); pm.expect(channels).to.include('SMS'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send notification directly (adds another EMAIL/SMS pair)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{notification_url}}/api/notifications/send"
+            },
+            "description": "Optional direct check of the send endpoint. It creates a second EMAIL/SMS pair for the same appointment; the normal booking request already exercises this endpoint once.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appointment_id\": \"{{appointment_id}}\",\n  \"type\": \"CONFIRMED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('two notifications logged', function () { pm.expect(pm.response.json().logged).to.eql(2); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send notification rejects missing type",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{notification_url}}/api/notifications/send"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appointment_id\": \"{{appointment_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error code VALIDATION_ERROR', function () { pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send notification rejects unsupported type",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{notification_url}}/api/notifications/send"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appointment_id\": \"{{appointment_id}}\",\n  \"type\": \"UNKNOWN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error code VALIDATION_ERROR', function () { pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send notification rejects missing appointment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{notification_url}}/api/notifications/send"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appointment_id\": 999999999,\n  \"type\": \"CONFIRMED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('error code NOT_FOUND', function () { pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List notifications rejects missing patient_id",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{notification_url}}/api/notifications"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "400",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP VALIDATION_ERROR', function () { pm.response.to.have.status(VALIDATION_ERROR); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send notification rejects missing appointment_id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{notification_url}}/api/notifications/send"
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"CONFIRMED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error code VALIDATION_ERROR', function () { pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get notifications for appointment rejects invalid id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{notification_url}}/api/notifications/appointments/not-an-id"
+            },
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error code VALIDATION_ERROR', function () { pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8 - Manual failure handling (skip by default)",
+      "description": "Run one at a time after setting collection variable run_fault_injection=true and stopping the dependency named in the request description. Restore services afterward.",
+      "item": [
+        {
+          "name": "Prepare an available slot for manual fault checks",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{doctor_url}}/api/doctors/{{doctor_id}}/slots"
+            },
+            "description": "Run before enabling a fault check. Saves a fresh available slot in fault_slot_id.",
+            "body": {
+              "mode": "raw",
+              "raw": "200",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "const s=pm.response.json().find(x=>x.status==='AVAILABLE'); pm.test('fault-check slot available',()=>pm.expect(s).to.exist); if(s) pm.collectionVariables.set('fault_slot_id',String(s.slot_id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Billing quote returns 503 when a dependency is down",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/quote"
+            },
+            "description": "Manual only: set run_fault_injection=true and stop Patient or Doctor first. Restore the service after this request.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": \"{{patient_id}}\",\n  \"doctor_id\": \"{{doctor_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('run_fault_injection') !== 'true') {",
+                  "  console.log('Skipped: set collection variable run_fault_injection=true and stop the documented dependency first.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 503', function () { pm.response.to.have.status(503); });",
+                  "pm.test('error code SERVICE_UNAVAILABLE', function () { pm.expect(pm.response.json().error.code).to.eql('SERVICE_UNAVAILABLE'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Booking compensates when Billing is down",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/book"
+            },
+            "description": "Manual only: set run_fault_injection=true and stop Billing first. After the request, restore Billing and verify the failed booking is CANCELLED and the slot is AVAILABLE.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": \"{{patient_id}}\",\n  \"doctor_id\": \"{{doctor_id}}\",\n  \"slot_id\": \"{{fault_slot_id}}\",\n  \"reason\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('run_fault_injection') !== 'true') {",
+                  "  console.log('Skipped: set collection variable run_fault_injection=true and stop the documented dependency first.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 503', function () { pm.response.to.have.status(503); });",
+                  "pm.test('error code SERVICE_UNAVAILABLE', function () { pm.expect(pm.response.json().error.code).to.eql('SERVICE_UNAVAILABLE'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Booking succeeds when Notification is down",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments/book"
+            },
+            "description": "Manual only: set run_fault_injection=true and stop Notification first. Booking should still succeed with notification=FAILED. This creates a real appointment and invoice.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_id\": \"{{patient_id}}\",\n  \"doctor_id\": \"{{doctor_id}}\",\n  \"slot_id\": \"{{fault_slot_id}}\",\n  \"reason\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('run_fault_injection') !== 'true') {",
+                  "  console.log('Skipped: set collection variable run_fault_injection=true and stop the documented dependency first.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('booking is retained and notification marked failed', function () { const d=pm.response.json(); pm.expect(d.status).to.eql('CONFIRMED'); pm.expect(d.notification).to.eql('FAILED'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Billing invoice returns 503 when a dependency is down",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{billing_url}}/api/billing/invoices"
+            },
+            "description": "Manual only: enable fault injection and stop Patient or Doctor first. Restore it after the request.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appointment_id\": \"{{invoice_probe_appointment_id}}\",\n  \"patient_id\": \"{{patient_id}}\",\n  \"doctor_id\": \"{{doctor_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('run_fault_injection') !== 'true') {",
+                  "  console.log('Skipped: enable run_fault_injection and stop the documented dependency first.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 503', function () { pm.response.to.have.status(503); });",
+                  "pm.test('error code SERVICE_UNAVAILABLE', function () { pm.expect(pm.response.json().error.code).to.eql('SERVICE_UNAVAILABLE'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Notification send returns 503 when a dependency is down",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{notification_url}}/api/notifications/send"
+            },
+            "description": "Manual only: enable fault injection and stop Appointment, Patient, Doctor, or Billing first. Restore it after the request.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appointment_id\": \"{{appointment_id}}\",\n  \"type\": \"CONFIRMED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('run_fault_injection') !== 'true') {",
+                  "  console.log('Skipped: enable run_fault_injection and stop the documented dependency first.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 503', function () { pm.response.to.have.status(503); });",
+                  "pm.test('error code SERVICE_UNAVAILABLE', function () { pm.expect(pm.response.json().error.code).to.eql('SERVICE_UNAVAILABLE'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -13,3 +13,5 @@ target/
 .DS_Store
 Thumbs.db
 *.bat
+.agents/
+design-plans/

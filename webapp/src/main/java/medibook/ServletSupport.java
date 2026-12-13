@@ -14,11 +14,11 @@ import java.util.List;
 import java.util.Locale;
 
 public final class ServletSupport {
-    public static final String UNAVAILABLE_MESSAGE =
-            "This service is temporarily unavailable, please try again";
+    public static final String UNAVAILABLE_MESSAGE = "This service is temporarily unavailable, please try again";
 
     /**
-     * Standard JavaBean view models with getXxx() getters for Jakarta EL 5.0 compatibility on Tomcat 10.x.
+     * Standard JavaBean view models with getXxx() getters for Jakarta EL 5.0
+     * compatibility on Tomcat 10.x.
      */
     public static final class DoctorView {
         private final int doctorId;
@@ -118,7 +118,8 @@ public final class ServletSupport {
         }
     }
 
-    private ServletSupport() {}
+    private ServletSupport() {
+    }
 
     public static String trimToNull(String value) {
         if (value == null) {
@@ -146,7 +147,7 @@ public final class ServletSupport {
     }
 
     public static String formatMoney(double amount) {
-        return String.format(Locale.US, "%.2f EGP", amount);
+        return String.format(Locale.US, "%.1f EGP", amount);
     }
 
     public static void forwardApiError(
@@ -154,8 +155,7 @@ public final class ServletSupport {
             HttpServletResponse res,
             ApiClient.Result result,
             String backPath,
-            String backLabel
-    ) throws ServletException, IOException {
+            String backLabel) throws ServletException, IOException {
         if (result.unavailable()) {
             forwardError(req, res, 503, "SERVICE_UNAVAILABLE", UNAVAILABLE_MESSAGE, backPath, backLabel);
             return;
@@ -186,8 +186,7 @@ public final class ServletSupport {
             String code,
             String message,
             String backPath,
-            String backLabel
-    ) throws ServletException, IOException {
+            String backLabel) throws ServletException, IOException {
         res.setStatus(status);
         req.setAttribute("errorStatus", status);
         req.setAttribute("errorCode", code);
@@ -206,8 +205,7 @@ public final class ServletSupport {
                 obj.get("name").getAsString(),
                 obj.get("specialty").getAsString(),
                 obj.get("consultation_fee").getAsDouble(),
-                room
-        );
+                room);
     }
 
     public static SlotView parseSlot(JsonObject obj) {
@@ -216,7 +214,6 @@ public final class ServletSupport {
                 obj.get("doctor_id").getAsInt(),
                 obj.get("slot_date").getAsString(),
                 obj.get("start_time").getAsString(),
-                obj.get("status").getAsString()
-        );
+                obj.get("status").getAsString());
     }
 }

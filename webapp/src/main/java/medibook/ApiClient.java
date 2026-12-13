@@ -1,6 +1,7 @@
 package medibook;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonParser;
@@ -19,12 +20,15 @@ public final class ApiClient {
     private static final HttpClient CLIENT = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(3))
             .build();
-    private static final Gson GSON = new Gson();
+    private static final Gson GSON = new GsonBuilder().serializeNulls().create();
 
     private Result send(String method, String url, JsonElement body) {
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(Duration.ofSeconds(3))
+                    // Aggregated service calls (for example, a quote that checks
+                    // doctor, patient, and billing data) can take longer than a
+                    // single service-to-service timeout.
+                    .timeout(Duration.ofSeconds(15))
                     .header("Content-Type", "application/json");
             if ("GET".equals(method)) {
                 builder.GET();

@@ -15,7 +15,7 @@ DB_CONFIG = {
     "password": os.environ.get("CLINIC_DB_PASSWORD", ""),
     "database": "clinic_system",
 }
-DOCTOR_BASE_URL = 'http://localhost:5002'
-BILLING_BASE_URL = 'http://localhost:5003'
-PATIENT_BASE_URL = 'http://localhost:5004'
-NOTIFICATION_BASE_URL = 'http://localhost:5005'
+DOCTOR_BASE_URL = 'http://127.0.0.1:5002'
+BILLING_BASE_URL = 'http://127.0.0.1:5003'
+PATIENT_BASE_URL = 'http://127.0.0.1:5004'
+NOTIFICATION_BASE_URL = 'http://127.0.0.1:5005'
