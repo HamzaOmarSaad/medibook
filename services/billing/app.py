@@ -235,4 +235,54 @@ def get_invoice(appointment_id):
         return jsonify(invoice_json(invoice)), 200
 
 
+@app.put("/api/billing/invoices/<int:appointment_id>/cancel")
+def cancel_invoice(appointment_id):
+    """Cancel an issued invoice for an appointment exactly once."""
+    with database_cursor() as (connection, cursor):
+        cursor.execute(
+            "SELECT invoice_id, appointment_id, patient_id, consultation_fee, "
+            "loyalty_discount, insurance_covered, booking_fee, total, status "
+            "FROM invoices WHERE appointment_id = %s",
+            (appointment_id,),
+        )
+        invoice = cursor.fetchone()
+        if invoice is None:
+            raise ApiError(
+                404,
+                "NOT_FOUND",
+                f"Invoice for appointment {appointment_id} was not found",
+            )
+        if invoice["status"] != "ISSUED":
+            raise ApiError(
+                409,
+                "INVALID_STATUS",
+                f"Invoice for appointment {appointment_id} is not issued",
+            )
+
+        # Guard the write itself so simultaneous cancellation requests cannot
+        # both transition the same invoice from ISSUED to CANCELLED.
+        cursor.execute(
+            "UPDATE invoices SET status = 'CANCELLED' "
+            "WHERE appointment_id = %s AND status = 'ISSUED'",
+            (appointment_id,),
+        )
+        if cursor.rowcount == 0:
+            raise ApiError(
+                409,
+                "INVALID_STATUS",
+                f"Invoice for appointment {appointment_id} is not issued",
+            )
+        connection.commit()
+
+        cursor.execute(
+            "SELECT invoice_id, appointment_id, patient_id, consultation_fee, "
+            "loyalty_discount, insurance_covered, booking_fee, total, status "
+            "FROM invoices WHERE appointment_id = %s",
+            (appointment_id,),
+        )
+        invoice = cursor.fetchone()
+
+    return jsonify(invoice_json(invoice)), 200
+
+
 if __name__ == "__main__": app.run(host="0.0.0.0", port=config.PORT)
