@@ -160,6 +160,33 @@ def best_effort_release(slot_id):
         app.logger.exception("Could not release slot %s during booking compensation", slot_id)
 
 
+def best_effort_cancel_invoice(appointment_id):
+    """Undo an invoice if Billing persisted it before a request failure."""
+    try:
+        dependent_request(
+            "PUT",
+            config.BILLING_BASE_URL,
+            f"/api/billing/invoices/{appointment_id}/cancel",
+        )
+    except ApiError as exc:
+        # A 404 can mean invoice creation never committed. Other failures mean
+        # compensation may be incomplete, so keep the reason visible in logs.
+        if exc.status == 404:
+            app.logger.info(
+                "No invoice was available to cancel for appointment %s",
+                appointment_id,
+            )
+        else:
+            app.logger.error(
+                "Could not cancel invoice for appointment %s during compensation: "
+                "HTTP %s (%s): %s",
+                appointment_id,
+                exc.status,
+                exc.code,
+                exc.message,
+            )
+
+
 @app.post("/api/appointments/book")
 def book_appointment():
     body = request_body()
@@ -205,7 +232,15 @@ def book_appointment():
             },
         )
     except ApiError as exc:
+        app.logger.error(
+            "Invoice creation failed for appointment %s: HTTP %s (%s): %s",
+            appointment["appointment_id"],
+            exc.status,
+            exc.code,
+            exc.message,
+        )
         best_effort_release(slot_id)
+        best_effort_cancel_invoice(appointment["appointment_id"])
         with database_cursor() as (connection, cursor):
             update_appointment_status(
                 cursor, connection, appointment["appointment_id"], "CANCELLED"
