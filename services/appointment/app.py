@@ -1,13 +1,323 @@
 # Service rules: SQL only on this service's own tables; parameterized SQL only (cursor.execute(sql, params)); conn.commit() after every INSERT/UPDATE; JSON everywhere; money rounded to 2 decimals; service calls use timeout=3 and return 503 if down.
-"""Appointment service skeleton."""
-from flask import Flask
-from common import ApiError, register_common
+"""Appointment service API and persistence helpers."""
+from contextlib import contextmanager
+from datetime import date, datetime
+import re
+
+from flask import Flask, jsonify, request
+
+from common import ApiError, call_service, get_db, register_common
 import config
 
 app = Flask(__name__)
 register_common(app)
-# Appointment Phase 2 TODO endpoints: POST /api/appointments, GET /api/appointments/{id}, GET /api/patients/{id}/appointments, PUT /api/appointments/{id}/cancel, PUT /api/appointments/{id}/complete. Phase 3 TODO: appointment reporting and integration endpoints.
-# Phase 3 TODO: remaining integration and reporting endpoints.
+
+APPOINTMENT_COLUMNS = (
+    "appointment_id, patient_id, doctor_id, slot_id, reason, status, "
+    "created_at, updated_at"
+)
+
+
+@contextmanager
+def database_cursor():
+    """Open a dictionary cursor and always release its cursor and connection."""
+    connection = get_db()
+    cursor = connection.cursor(dictionary=True)
+    try:
+        yield connection, cursor
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def appointment_json(row):
+    """Convert a database appointment row into JSON-safe API fields."""
+    def format_timestamp(value):
+        if isinstance(value, (date, datetime)):
+            return value.isoformat()
+        return value
+
+    return {
+        "appointment_id": row["appointment_id"],
+        "patient_id": row["patient_id"],
+        "doctor_id": row["doctor_id"],
+        "slot_id": row["slot_id"],
+        "reason": row["reason"],
+        "status": row["status"],
+        "created_at": format_timestamp(row["created_at"]),
+        "updated_at": format_timestamp(row["updated_at"]),
+    }
+
+
+def get_appointment(cursor, appointment_id):
+    """Return one appointment row, or None when it does not exist."""
+    cursor.execute(
+        f"SELECT {APPOINTMENT_COLUMNS} FROM appointments WHERE appointment_id = %s",
+        (appointment_id,),
+    )
+    return cursor.fetchone()
+
+
+def create_appointment(cursor, connection, patient_id, doctor_id, slot_id, reason):
+    """Insert a confirmed appointment and return its persisted row."""
+    cursor.execute(
+        "INSERT INTO appointments (patient_id, doctor_id, slot_id, reason, status) "
+        "VALUES (%s, %s, %s, %s, %s)",
+        (patient_id, doctor_id, slot_id, reason, "CONFIRMED"),
+    )
+    appointment_id = cursor.lastrowid
+    connection.commit()
+    return get_appointment(cursor, appointment_id)
+
+
+def update_appointment_status(
+    cursor, connection, appointment_id, status, expected_status=None
+):
+    """Persist a status, optionally guarding a transition against races."""
+    if expected_status is None:
+        cursor.execute(
+            "UPDATE appointments SET status = %s WHERE appointment_id = %s",
+            (status, appointment_id),
+        )
+    else:
+        cursor.execute(
+            "UPDATE appointments SET status = %s "
+            "WHERE appointment_id = %s AND status = %s",
+            (status, appointment_id, expected_status),
+        )
+        if cursor.rowcount == 0:
+            connection.rollback()
+            return None
+    connection.commit()
+    return get_appointment(cursor, appointment_id)
+
+
+def request_body():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        raise ApiError(400, "VALIDATION_ERROR", "Request body must be a JSON object")
+    return body
+
+
+def positive_id(value, field):
+    """Accept JSON integers and digit strings, but reject bools and fractions."""
+    if isinstance(value, bool):
+        valid = False
+    elif isinstance(value, int):
+        valid = value > 0
+    elif isinstance(value, str) and re.fullmatch(r"[0-9]+", value):
+        valid = int(value) > 0
+        value = int(value)
+    else:
+        valid = False
+    if not valid:
+        raise ApiError(400, "VALIDATION_ERROR", f"{field} must be a positive integer")
+    return value
+
+
+def dependent_request(method, base_url, path, body=None):
+    """Call a configured service and normalize its JSON/error responses."""
+    status, result = call_service(method, f"{base_url}{path}", body)
+    if status >= 500:
+        raise ApiError(503, "SERVICE_UNAVAILABLE", "A dependent service is unavailable")
+    if status >= 400:
+        error = result.get("error", {}) if isinstance(result, dict) else {}
+        raise ApiError(
+            status,
+            error.get("code", "DEPENDENCY_ERROR"),
+            error.get("message", "A dependent service rejected the request"),
+        )
+    if status not in (200, 201) or not isinstance(result, dict):
+        raise ApiError(503, "SERVICE_UNAVAILABLE", "A dependent service returned an invalid response")
+    return result
+
+
+def notify_appointment(appointment_id, event_type):
+    """Notifications are best-effort by project requirement."""
+    try:
+        dependent_request(
+            "POST",
+            config.NOTIFICATION_BASE_URL,
+            "/api/notifications/send",
+            {"appointment_id": appointment_id, "type": event_type},
+        )
+        return "SENT"
+    except ApiError:
+        return "FAILED"
+
+
+def best_effort_release(slot_id):
+    try:
+        dependent_request(
+            "PUT", config.DOCTOR_BASE_URL, f"/api/slots/{slot_id}/release"
+        )
+    except ApiError:
+        # The original booking failure is the useful error to return. A failed
+        # compensation is surfaced by the service's operational logs/monitoring.
+        app.logger.exception("Could not release slot %s during booking compensation", slot_id)
+
+
+@app.post("/api/appointments/book")
+def book_appointment():
+    body = request_body()
+    required = ("patient_id", "doctor_id", "slot_id", "reason")
+    missing = [field for field in required if field not in body]
+    if missing:
+        raise ApiError(400, "VALIDATION_ERROR", f"Missing required field: {missing[0]}")
+
+    patient_id = positive_id(body["patient_id"], "patient_id")
+    doctor_id = positive_id(body["doctor_id"], "doctor_id")
+    slot_id = positive_id(body["slot_id"], "slot_id")
+    reason = body["reason"]
+    if reason is not None and not isinstance(reason, str):
+        raise ApiError(400, "VALIDATION_ERROR", "reason must be a string or null")
+    if isinstance(reason, str) and len(reason) > 255:
+        raise ApiError(400, "VALIDATION_ERROR", "reason must be 255 characters or fewer")
+
+    dependent_request("GET", config.PATIENT_BASE_URL, f"/api/patients/{patient_id}")
+    slot = dependent_request("GET", config.DOCTOR_BASE_URL, f"/api/slots/{slot_id}")
+    if slot.get("doctor_id") != doctor_id:
+        raise ApiError(400, "VALIDATION_ERROR", "The slot does not belong to the requested doctor")
+    doctor = dependent_request("GET", config.DOCTOR_BASE_URL, f"/api/doctors/{doctor_id}")
+
+    dependent_request("PUT", config.DOCTOR_BASE_URL, f"/api/slots/{slot_id}/reserve")
+    try:
+        with database_cursor() as (connection, cursor):
+            appointment = create_appointment(
+                cursor, connection, patient_id, doctor_id, slot_id, reason
+            )
+    except Exception:
+        best_effort_release(slot_id)
+        raise
+
+    try:
+        invoice = dependent_request(
+            "POST",
+            config.BILLING_BASE_URL,
+            "/api/billing/invoices",
+            {
+                "appointment_id": appointment["appointment_id"],
+                "patient_id": patient_id,
+                "doctor_id": doctor_id,
+            },
+        )
+    except ApiError as exc:
+        best_effort_release(slot_id)
+        with database_cursor() as (connection, cursor):
+            update_appointment_status(
+                cursor, connection, appointment["appointment_id"], "CANCELLED"
+            )
+        raise ApiError(
+            503,
+            "SERVICE_UNAVAILABLE",
+            "Invoice creation failed; the appointment was cancelled",
+        ) from exc
+
+    notification = notify_appointment(appointment["appointment_id"], "CONFIRMED")
+    return jsonify(
+        {
+            "appointment_id": appointment["appointment_id"],
+            "status": appointment["status"],
+            "doctor": {
+                "doctor_id": doctor_id,
+                "name": doctor["name"],
+                "room": doctor.get("room"),
+            },
+            "slot": {
+                "slot_id": slot_id,
+                "slot_date": slot["slot_date"],
+                "start_time": slot["start_time"],
+            },
+            "invoice": {
+                "total": invoice["total"],
+                "insurance_covered": invoice["insurance_covered"],
+                "booking_fee": invoice["booking_fee"],
+            },
+            "notification": notification,
+        }
+    ), 201
+
+
+@app.get("/api/appointments/<int:appointment_id>")
+def get_appointment_by_id(appointment_id):
+    with database_cursor() as (_, cursor):
+        appointment = get_appointment(cursor, appointment_id)
+    if appointment is None:
+        raise ApiError(404, "NOT_FOUND", f"Appointment {appointment_id} was not found")
+    return jsonify(appointment_json(appointment)), 200
+
+
+@app.get("/api/appointments")
+def list_appointments():
+    patient_id = positive_id(request.args.get("patient_id"), "patient_id")
+    with database_cursor() as (_, cursor):
+        cursor.execute(
+            f"SELECT {APPOINTMENT_COLUMNS} FROM appointments "
+            "WHERE patient_id = %s ORDER BY created_at DESC, appointment_id DESC",
+            (patient_id,),
+        )
+        appointments = [appointment_json(row) for row in cursor.fetchall()]
+    return jsonify(appointments), 200
+
+
+@app.put("/api/appointments/<int:appointment_id>/cancel")
+def cancel_appointment(appointment_id):
+    with database_cursor() as (connection, cursor):
+        appointment = get_appointment(cursor, appointment_id)
+        if appointment is None:
+            raise ApiError(404, "NOT_FOUND", f"Appointment {appointment_id} was not found")
+        if appointment["status"] != "CONFIRMED":
+            raise ApiError(409, "INVALID_STATUS", "Only confirmed appointments can be cancelled")
+        appointment = update_appointment_status(
+            cursor,
+            connection,
+            appointment_id,
+            "CANCELLED",
+            expected_status="CONFIRMED",
+        )
+        if appointment is None:
+            raise ApiError(409, "INVALID_STATUS", "Only confirmed appointments can be cancelled")
+
+    dependent_request(
+        "PUT", config.DOCTOR_BASE_URL, f"/api/slots/{appointment['slot_id']}/release"
+    )
+    dependent_request(
+        "PUT",
+        config.BILLING_BASE_URL,
+        f"/api/billing/invoices/{appointment_id}/cancel",
+    )
+    notify_appointment(appointment_id, "CANCELLED")
+    return jsonify(appointment_json(appointment)), 200
+
+
+@app.put("/api/appointments/<int:appointment_id>/complete")
+def complete_appointment(appointment_id):
+    with database_cursor() as (connection, cursor):
+        appointment = get_appointment(cursor, appointment_id)
+        if appointment is None:
+            raise ApiError(404, "NOT_FOUND", f"Appointment {appointment_id} was not found")
+        if appointment["status"] != "CONFIRMED":
+            raise ApiError(409, "INVALID_STATUS", "Only confirmed appointments can be completed")
+        appointment = update_appointment_status(
+            cursor,
+            connection,
+            appointment_id,
+            "COMPLETED",
+            expected_status="CONFIRMED",
+        )
+        if appointment is None:
+            raise ApiError(409, "INVALID_STATUS", "Only confirmed appointments can be completed")
+
+    dependent_request(
+        "PUT",
+        config.PATIENT_BASE_URL,
+        f"/api/patients/{appointment['patient_id']}/visits",
+    )
+    notify_appointment(appointment_id, "COMPLETED")
+    return jsonify(appointment_json(appointment)), 200
 
 if __name__ == "__main__": app.run(host="0.0.0.0", port=config.PORT)
 
