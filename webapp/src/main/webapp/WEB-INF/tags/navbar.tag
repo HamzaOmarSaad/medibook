@@ -4,6 +4,7 @@
 
 <c:set var="clinicLabel" value="${not empty applicationScope.clinicName ? applicationScope.clinicName : 'MediBook'}" />
 <c:url var="doctorsUrl" value="/doctors" />
+<c:url var="bookingsUrl" value="/bookings" />
 <c:url var="logoutUrl" value="/logout" />
 <c:url var="loginUrl" value="/login.jsp" />
 <c:url var="registerUrl" value="/register.jsp" />
@@ -26,6 +27,7 @@
       <a class="nav-link <c:if test='${activeNav eq "doctors"}'>active</c:if>" href="<c:out value='${doctorsUrl}' />">Doctors</a>
       <c:choose>
         <c:when test="${not empty sessionScope.patient_id}">
+          <a class="nav-link <c:if test='${activeNav eq "bookings"}'>active</c:if>" href="<c:out value='${bookingsUrl}' />">My bookings</a>
           <span class="user-chip">
             <span class="user-dot" aria-hidden="true"></span>
             <c:out value="${not empty sessionScope.patient_name ? sessionScope.patient_name : 'Patient'}" />

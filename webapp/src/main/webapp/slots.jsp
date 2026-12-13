@@ -66,9 +66,14 @@
     <div id="slot-selection-banner" class="selection-dock" role="status" aria-live="polite" hidden>
       <div>
         <p class="selection-title" id="slot-selection-title">Selected slot</p>
-        <p class="selection-note" id="slot-selection-note">Price breakdown &amp; booking confirmation connect here in Phase 2.</p>
+        <p class="selection-note" id="slot-selection-note">Review your price before confirming the appointment.</p>
       </div>
-      <button class="btn btn-secondary btn-sm" type="button" id="clear-slot-selection">Clear selection</button>
+      <form class="selection-actions" method="post" action="${pageContext.request.contextPath}/booking/quote" id="booking-quote-form">
+        <input type="hidden" name="doctor_id" value="<c:out value='${requestScope.doctor.doctorId}' />">
+        <input type="hidden" name="slot_id" id="selected-slot-id" value="">
+        <button class="btn btn-primary btn-sm" type="submit" id="review-price-button" disabled>Review price</button>
+        <button class="btn btn-secondary btn-sm" type="button" id="clear-slot-selection">Clear</button>
+      </form>
     </div>
 
     <c:choose>
@@ -152,6 +157,8 @@
       var banner = document.getElementById("slot-selection-banner");
       var titleEl = document.getElementById("slot-selection-title");
       var clearBtn = document.getElementById("clear-slot-selection");
+      var slotInput = document.getElementById("selected-slot-id");
+      var reviewButton = document.getElementById("review-price-button");
       var buttons = document.querySelectorAll(".select-slot-btn");
 
       function clearSelection() {
@@ -165,6 +172,8 @@
         if (banner) {
           banner.hidden = true;
         }
+        if (slotInput) slotInput.value = "";
+        if (reviewButton) reviewButton.disabled = true;
       }
 
       buttons.forEach(function (btn) {
@@ -181,6 +190,8 @@
           if (row) {
             row.classList.add("slot-row-selected");
           }
+          if (slotInput) slotInput.value = slotId;
+          if (reviewButton) reviewButton.disabled = false;
           btn.textContent = "Selected";
           btn.setAttribute("aria-pressed", "true");
           if (titleEl && banner) {

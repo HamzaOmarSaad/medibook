@@ -15,5 +15,5 @@ DB_CONFIG = {
     "password": _ENV.get("CLINIC_DB_PASSWORD", ""),
     "database": "clinic_system",
 }
-BILLING_BASE_URL = 'http://localhost:5003'
-APPOINTMENT_BASE_URL = 'http://localhost:5001'
+BILLING_BASE_URL = 'http://127.0.0.1:5003'
+APPOINTMENT_BASE_URL = 'http://127.0.0.1:5001'

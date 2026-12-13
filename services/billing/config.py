@@ -15,8 +15,8 @@ DB_CONFIG = {
     "password": os.environ.get("CLINIC_DB_PASSWORD", ""),
     "database": "clinic_system",
 }
-DOCTOR_BASE_URL = 'http://localhost:5002'
-PATIENT_BASE_URL = 'http://localhost:5004'
+DOCTOR_BASE_URL = 'http://127.0.0.1:5002'
+PATIENT_BASE_URL = 'http://127.0.0.1:5004'
 BOOKING_FEE = 20 + TEAM_NUMBER
 LOYALTY_THRESHOLD = 3 + (TEAM_NUMBER % 3)
 LOYALTY_DISCOUNT_PERCENT = 10
