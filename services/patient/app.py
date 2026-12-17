@@ -169,9 +169,24 @@ def get_patient_profile(patient_id):
         return jsonify(patient), 200
 
 
-# @app.route("/api/patients/<int:patient_id>/appointments", methods=["GET"])
-# def get_patient_appointments(patient_id):
+@app.route("/api/patients/<int:patient_id>/appointments", methods=["GET"])
+def get_patient_appointments(patient_id):
+    with database_cursor() as (_, cursor):
+        patient = get_patient(cursor, patient_id)
+        if patient is None:
+            raise ApiError(404, "NOT_FOUND", f"Patient {patient_id} was not found")
 
+    status, appointments = call_service(
+        "GET",
+        f"{config.APPOINTMENT_BASE_URL}/api/appointments?patient_id={patient_id}",
+    )
+    if status != 200 or not isinstance(appointments, list):
+        raise ApiError(
+            503,
+            "SERVICE_UNAVAILABLE",
+            "Appointment service is unavailable",
+        )
+    return jsonify({"patient": patient, "appointments": appointments}), 200
 
 
 @app.route("/api/patients/<int:patient_id>/visits", methods=["PUT"])
