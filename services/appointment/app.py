@@ -287,6 +287,9 @@ def get_appointment_by_id(appointment_id):
 
 @app.get("/api/appointments")
 def list_appointments():
+    doctor_id_arg = request.args.get("doctor_id")
+    if doctor_id_arg is not None:
+        return list_doctor_appointments(doctor_id_arg)
     patient_id = positive_id(request.args.get("patient_id"), "patient_id")
     with database_cursor() as (_, cursor):
         cursor.execute(
@@ -298,6 +301,55 @@ def list_appointments():
     return jsonify(appointments), 200
 
 
+def list_doctor_appointments(doctor_id_arg):
+    """Join this service's appointments with schedule and patient details."""
+    doctor_id = positive_id(doctor_id_arg, "doctor_id")
+    date_arg = request.args.get("date")
+    if not isinstance(date_arg, str):
+        raise ApiError(400, "VALIDATION_ERROR", "date is required in YYYY-MM-DD format")
+    try:
+        requested_date = date.fromisoformat(date_arg)
+    except ValueError as exc:
+        raise ApiError(400, "VALIDATION_ERROR", "date must use YYYY-MM-DD format") from exc
+    if requested_date.isoformat() != date_arg:
+        raise ApiError(400, "VALIDATION_ERROR", "date must use YYYY-MM-DD format")
+
+    with database_cursor() as (_, cursor):
+        cursor.execute(
+            f"SELECT {APPOINTMENT_COLUMNS} FROM appointments "
+            "WHERE doctor_id = %s ORDER BY appointment_id",
+            (doctor_id,),
+        )
+        appointments = [appointment_json(row) for row in cursor.fetchall()]
+
+    enriched = []
+    for appointment in appointments:
+        slot = dependent_request(
+            "GET", config.DOCTOR_BASE_URL, f"/api/slots/{appointment['slot_id']}"
+        )
+        if slot.get("doctor_id") != doctor_id:
+            raise ApiError(503, "SERVICE_UNAVAILABLE", "Doctor service returned an invalid slot")
+        slot_date = slot.get("slot_date")
+        if isinstance(slot_date, date):
+            slot_date = slot_date.isoformat()
+        if slot_date != date_arg:
+            continue
+        patient = dependent_request(
+            "GET", config.PATIENT_BASE_URL,
+            f"/api/patients/{appointment['patient_id']}",
+        )
+        enriched.append({
+            **appointment,
+            "slot": {
+                "slot_id": slot.get("slot_id"),
+                "slot_date": slot_date,
+                "start_time": slot.get("start_time"),
+            },
+            "patient_name": patient.get("name"),
+        })
+    return jsonify(enriched), 200
+
+
 @app.put("/api/appointments/<int:appointment_id>/cancel")
 def cancel_appointment(appointment_id):
     with database_cursor() as (connection, cursor):
@@ -306,24 +358,47 @@ def cancel_appointment(appointment_id):
             raise ApiError(404, "NOT_FOUND", f"Appointment {appointment_id} was not found")
         if appointment["status"] != "CONFIRMED":
             raise ApiError(409, "INVALID_STATUS", "Only confirmed appointments can be cancelled")
-        appointment = update_appointment_status(
-            cursor,
-            connection,
-            appointment_id,
-            "CANCELLED",
-            expected_status="CONFIRMED",
-        )
-        if appointment is None:
-            raise ApiError(409, "INVALID_STATUS", "Only confirmed appointments can be cancelled")
 
+    # Do dependency work before committing the local state. If Billing fails,
+    # restore the released slot so the confirmed appointment remains bookable.
     dependent_request(
         "PUT", config.DOCTOR_BASE_URL, f"/api/slots/{appointment['slot_id']}/release"
     )
-    dependent_request(
-        "PUT",
-        config.BILLING_BASE_URL,
-        f"/api/billing/invoices/{appointment_id}/cancel",
-    )
+    try:
+        dependent_request(
+            "PUT",
+            config.BILLING_BASE_URL,
+            f"/api/billing/invoices/{appointment_id}/cancel",
+        )
+    except ApiError:
+        try:
+            dependent_request(
+                "PUT", config.DOCTOR_BASE_URL,
+                f"/api/slots/{appointment['slot_id']}/reserve",
+            )
+        except ApiError:
+            app.logger.exception(
+                "Could not restore slot %s after invoice cancellation failed",
+                appointment["slot_id"],
+            )
+        raise
+
+    with database_cursor() as (connection, cursor):
+        appointment = update_appointment_status(
+            cursor, connection, appointment_id, "CANCELLED", expected_status="CONFIRMED"
+        )
+        if appointment is None:
+            # A concurrent transition won after dependencies completed. Record
+            # the conflict; the slot may be restored, while Billing has no
+            # invoice-reopen operation to compensate this rare race.
+            try:
+                dependent_request(
+                    "PUT", config.DOCTOR_BASE_URL,
+                    f"/api/slots/{get_appointment(cursor, appointment_id)['slot_id']}/reserve",
+                )
+            except ApiError:
+                app.logger.exception("Could not restore slot after cancellation race")
+            raise ApiError(409, "INVALID_STATUS", "Only confirmed appointments can be cancelled")
     notify_appointment(appointment_id, "CANCELLED")
     return jsonify(appointment_json(appointment)), 200
 
@@ -346,11 +421,31 @@ def complete_appointment(appointment_id):
         if appointment is None:
             raise ApiError(409, "INVALID_STATUS", "Only confirmed appointments can be completed")
 
-    dependent_request(
-        "PUT",
-        config.PATIENT_BASE_URL,
-        f"/api/patients/{appointment['patient_id']}/visits",
-    )
+    try:
+        dependent_request(
+            "PUT",
+            config.PATIENT_BASE_URL,
+            f"/api/patients/{appointment['patient_id']}/visits",
+        )
+    except ApiError as exc:
+        # Keep the appointment confirmed if the required visit-counter update
+        # cannot be completed, allowing a safe retry after Patient recovers.
+        try:
+            with database_cursor() as (connection, cursor):
+                cursor.execute(
+                    "UPDATE appointments SET status = 'CONFIRMED' "
+                    "WHERE appointment_id = %s AND status = 'COMPLETED'",
+                    (appointment_id,),
+                )
+                connection.commit()
+        except Exception:
+            app.logger.exception(
+                "Could not restore appointment %s after visit update failed",
+                appointment_id,
+            )
+        raise ApiError(
+            503, "SERVICE_UNAVAILABLE", "Patient service is unavailable; completion was reverted"
+        ) from exc
     notify_appointment(appointment_id, "COMPLETED")
     return jsonify(appointment_json(appointment)), 200
 

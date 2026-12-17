@@ -1518,6 +1518,47 @@
               }
             }
           ]
+        },
+        {
+          "name": "Doctor appointments for a date (Phase 3 F1)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{appointment_url}}/api/appointments?doctor_id={{doctor_id}}&date=2026-12-27",
+              "host": [
+                "{{appointment_url}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ],
+              "query": [
+                {
+                  "key": "doctor_id",
+                  "value": "{{doctor_id}}"
+                },
+                {
+                  "key": "date",
+                  "value": "2026-12-27"
+                }
+              ]
+            },
+            "description": "Lists the doctor schedule for an ISO date and includes patient_name and slot details. Stop Doctor or Patient service to check JSON 503 SERVICE_UNAVAILABLE."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Response is an array with joined schedule and patient fields\", function () { var rows = pm.response.json(); pm.expect(rows).to.be.an(\"array\"); if (rows.length) { pm.expect(rows[0]).to.have.property(\"patient_name\"); pm.expect(rows[0].slot).to.have.property(\"slot_date\"); pm.expect(rows[0].slot).to.have.property(\"start_time\"); } });"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
