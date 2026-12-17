@@ -83,7 +83,7 @@ The reserve operation must use one conditional SQL `UPDATE` and check the affect
 | `POST http://localhost:5004/api/patients/login` | `{"email":"sara@example.com","password":"secret1"}` | `200`, including `patient_id` and `name`. Invalid input: `400`; wrong credentials: `401 INVALID_CREDENTIALS`. |
 | `GET http://localhost:5004/api/patients/3` | None | `200`, profile fields: `patient_id`, `name`, `email`, `phone`, `insurance_plan_code`, `completed_visits`; missing patient: `404`. |
 | `PUT http://localhost:5004/api/patients/3/visits` | No body | `200`; increments `completed_visits`. Missing patient: `404`. The assignment does not specify the exact success JSON body. |
-| `GET http://localhost:5004/api/patients/3/appointments` | None | Phase 3. Profile plus appointments fetched from Appointment Service. Errors: `404`, `503`. The exact JSON shape is not specified. |
+| `GET http://localhost:5004/api/patients/3/appointments` | None | `200`, `{ "patient": {...}, "appointments": [...] }`. Missing patient: `404`; Appointment Service unavailable: JSON `503 SERVICE_UNAVAILABLE`. |
 
 Registration validation required by the assignment: non-empty name; email contains `@`; phone is 11 digits and starts with `01`; password has at least 6 characters. When an insurance plan code is supplied, check it through Billing `GET /api/billing/plans/{plan_code}`. At least three demo patients must be created through registration: uninsured, `BASIC`, and `GOLD`.
 
@@ -114,8 +114,10 @@ Worked quote example from the assignment (`T=7`, threshold `4`):
 | `GET http://localhost:5001/api/appointments?patient_id=3` | Required `patient_id` query | `200`, that patient's appointments, newest first. Missing `patient_id`: `400`. |
 | `PUT http://localhost:5001/api/appointments/15/cancel` | No body | `200`, updated appointment. Missing: `404`; non-`CONFIRMED` state: `409 INVALID_STATUS`. |
 | `PUT http://localhost:5001/api/appointments/15/complete` | No body | `200`. Missing: `404`; non-`CONFIRMED` state: `409 INVALID_STATUS`. |
-| `GET http://localhost:5001/api/appointments?doctor_id=1&date=2026-12-27` | Phase 3 F1 doctor dashboard | `200`, appointments for that doctor's date with patient names. Exact JSON shape is not specified. |
+| `GET http://localhost:5001/api/appointments?doctor_id=1&date=2026-12-27` | Required positive `doctor_id` and ISO `date` | `200`, JSON array of appointments for the selected date. Each result includes `slot` (`slot_id`, `slot_date`, `start_time`) and `patient_name`. Invalid/missing query: `400`; Doctor or Patient dependency unavailable: JSON `503 SERVICE_UNAVAILABLE`. |
 | `PUT http://localhost:5001/api/appointments/15/reschedule` | Phase 3 F2: `{"new_slot_id":4}` | Reschedules a `CONFIRMED` appointment with the same doctor; reserve new slot first, release old slot, update appointment, send `RESCHEDULED`. Invoice stays unchanged. The assignment does not specify exact status or response JSON. |
+
+Patient web history is at `/medibook/my-appointments` after sign-in. The doctor dashboard is `/medibook/doctor-dashboard?doctor_id=1&date=YYYY-MM-DD`; it can mark confirmed visits completed. To exercise a dependency outage, stop the required downstream service, call the applicable endpoint, and confirm a JSON `503 SERVICE_UNAVAILABLE`; restart the dependency before continuing the flow.
 
 Booking response example from the assignment:
 

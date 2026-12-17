@@ -76,6 +76,20 @@ start-services.bat
 
 This opens 5 labeled windows (one per service). `services/team_config.py` automatically loads each service's `.env` on startup.
 
+### Start one service manually
+
+From the repository root, create its environment once, install its requirements, then start it (repeat for each service):
+
+```sh
+cd services/patient
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python app.py
+```
+
+Use the matching folder for `appointment`, `doctor`, `billing`, or `notification`. On Windows, activate with `.venv\\Scripts\\activate` and use `python` instead of `python3` if needed.
+
 ### Safeguards / Troubleshooting (Flask Services)
 
 - **If a window closes immediately after running `start-services.bat`:** That service's `.venv` hasn't been created or `requirements.txt` wasn't installed yet. Run the virtual environment setup above for that service.
@@ -134,3 +148,11 @@ This outputs `webapp/target/medibook.war`.
 ## 4. Postman Collections
 
 Import `postman/doctor-schedule-local-ready.postman_collection.json` to test Doctor & Schedule (`http://localhost:5002`) directly. See `postman/assignment-api-test-guide.md` for endpoint payloads and expected status codes.
+
+## Phase 3 endpoints and end-to-end flow
+
+- Patient history: `GET http://localhost:5004/api/patients/{patient_id}/appointments` returns `{ "patient": {...}, "appointments": [...] }` and requires Appointment Service.
+- Patient web history and cancellation: sign in, then open `/medibook/my-appointments`. Confirmed visits can be cancelled; errors are shown on the shared error page.
+- Doctor daily list: `GET http://localhost:5001/api/appointments?doctor_id=1&date=YYYY-MM-DD` joins schedule details and patient names. The web dashboard is `/medibook/doctor-dashboard?doctor_id=1&date=YYYY-MM-DD`; confirmed visits can be marked completed.
+
+For the full flow, start MySQL, all five Flask services, and Tomcat; register/sign in a patient, book an available slot, review history, cancel it, verify the slot is available in Doctor & Schedule, book that slot again, and complete the new appointment from the doctor dashboard. The two Postman collections `patient-service.postman_collection.json` and `medibook-2-phase2.postman_collection.json` provide the API checks; see the test guide for expected errors. Every service dependency call uses a three-second timeout and returns JSON `503 SERVICE_UNAVAILABLE` when the dependency cannot be reached.
