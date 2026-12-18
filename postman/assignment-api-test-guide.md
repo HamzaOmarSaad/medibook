@@ -32,11 +32,29 @@ All endpoints return JSON. The error envelope is:
 
 Money is a JSON number rounded to two decimal places. Dates use `YYYY-MM-DD`; times use `HH:MM`. Password hashes must never appear in responses.
 
-## Phase 2 Postman collection
+## Combined Postman collection
 
-Import [`medibook-2-phase2.postman_collection.json`](medibook-2-phase2.postman_collection.json) into Postman. Its collection variables default to the five local service ports and can be edited if your setup differs. Run the numbered folders in order: the collection registers three fresh test patients, selects an available slot for seeded doctor 1, checks the Team 2 quotes, books an appointment, then verifies its invoice and EMAIL/SMS logs.
+Import [`medibook-T2.postman_collection.json`](medibook-T2.postman_collection.json) into Postman. Its collection variables default to the five local service ports and can be edited if your setup differs. Set `run_fault_injection` to `false` for the normal run. Ensure MySQL and all five services are running, open **Runner**, select the collection, and run folders 0 through 8 in order. The flow registers three fresh test patients, selects a future available slot for seeded doctor 1, checks Team 2 quotes, books an appointment, verifies its invoice and notifications, then runs the Phase 3 cancellation and completion flow.
 
-The direct invoice lifecycle uses a unique synthetic appointment ID because the invoice table does not enforce an appointment foreign key; it leaves that test invoice cancelled. The optional direct notification request adds an extra EMAIL/SMS pair for the booking. Manual service-failure requests are skipped by default. To run one, set the collection variable `run_fault_injection` to `true`, stop the dependency named in that request, run it by itself, and restart the service afterward.
+The Runner uses collection variables populated by earlier requests (`patient_id`, `slot_id`, `slot_date`, `appointment_id`, and `completion_appointment_id`). Don’t run the Phase 3 folder by itself unless those variables already contain IDs from a successful setup run. Folder 9 contains manual outage checks and is skipped by default.
+
+### Phase 3 normal flow
+
+Folder 8 checks these steps in sequence:
+
+1. Patient appointment history includes the booking.
+2. Doctor appointments filtered to the booking date include its patient and slot details.
+3. The doctor’s no-date appointment list includes the confirmed future booking.
+4. Cancel the booking and expect `200` with `status: CANCELLED`.
+5. Cancel it again and expect `409 INVALID_STATUS`; cancel a missing appointment and expect `404 NOT_FOUND`.
+6. Check that cancellation released the slot (`status: AVAILABLE`).
+7. Book that slot again, then complete the new appointment and expect `200` with `status: COMPLETED`.
+8. Repeat completion and expect `409 INVALID_STATUS`; complete a missing appointment and expect `404 NOT_FOUND`.
+9. Check patient history contains both the cancelled and completed appointments.
+
+At the end, the Runner’s **Test Results** tab should show passing checks for the Phase 3 folder. The notifications and appointment rows are written to the local database as part of this flow.
+
+The direct invoice lifecycle uses a unique synthetic appointment ID because the invoice table does not enforce an appointment foreign key; it leaves that test invoice cancelled. The optional direct notification request adds an extra EMAIL/SMS pair for the booking. Manual service-failure requests are skipped by default. To run one, set `run_fault_injection` to `true`, stop the dependency named in that request, run only that request, then restart the service before continuing. For the booking compensation check, first run “Prepare an available slot for manual fault checks” while Doctor & Schedule is running; stop Billing, run “Booking compensates when Billing is down”, then restart Billing. Expect a JSON `503 SERVICE_UNAVAILABLE`; the slot should be released and the appointment marked cancelled.
 
 ## Health endpoints
 
@@ -114,10 +132,10 @@ Worked quote example from the assignment (`T=7`, threshold `4`):
 | `GET http://localhost:5001/api/appointments?patient_id=3` | Required `patient_id` query | `200`, that patient's appointments, newest first. Missing `patient_id`: `400`. |
 | `PUT http://localhost:5001/api/appointments/15/cancel` | No body | `200`, updated appointment. Missing: `404`; non-`CONFIRMED` state: `409 INVALID_STATUS`. |
 | `PUT http://localhost:5001/api/appointments/15/complete` | No body | `200`. Missing: `404`; non-`CONFIRMED` state: `409 INVALID_STATUS`. |
-| `GET http://localhost:5001/api/appointments?doctor_id=1&date=2026-12-27` | Required positive `doctor_id` and ISO `date` | `200`, JSON array of appointments for the selected date. Each result includes `slot` (`slot_id`, `slot_date`, `start_time`) and `patient_name`. Invalid/missing query: `400`; Doctor or Patient dependency unavailable: JSON `503 SERVICE_UNAVAILABLE`. |
+| `GET http://localhost:5001/api/appointments?doctor_id=1&date=2026-12-27` | Required positive `doctor_id`; optional ISO `date` | With `date`, `200` returns appointments for that date. Without `date` (or with an empty date), `200` returns the doctor's confirmed appointments from now onward, sorted by slot date and time. Each result includes `slot` (`slot_id`, `slot_date`, `start_time`) and `patient_name`. Invalid `doctor_id` or date: `400`; Doctor or Patient dependency unavailable: JSON `503 SERVICE_UNAVAILABLE`. |
 | `PUT http://localhost:5001/api/appointments/15/reschedule` | Phase 3 F2: `{"new_slot_id":4}` | Reschedules a `CONFIRMED` appointment with the same doctor; reserve new slot first, release old slot, update appointment, send `RESCHEDULED`. Invoice stays unchanged. The assignment does not specify exact status or response JSON. |
 
-Patient web history is at `/medibook/my-appointments` after sign-in. The doctor dashboard is `/medibook/doctor-dashboard?doctor_id=1&date=YYYY-MM-DD`; it can mark confirmed visits completed. To exercise a dependency outage, stop the required downstream service, call the applicable endpoint, and confirm a JSON `503 SERVICE_UNAVAILABLE`; restart the dependency before continuing the flow.
+Patient web history is at `/medibook/my-appointments` after sign-in. The doctor dashboard is `/medibook/doctor-dashboard?doctor_id=1`; leave the date field blank to see upcoming confirmed visits, or select a date to filter. The dashboard can mark confirmed visits completed. To exercise a dependency outage, stop the required downstream service, call the applicable endpoint, and confirm a JSON `503 SERVICE_UNAVAILABLE`; restart the dependency before continuing the flow.
 
 Booking response example from the assignment:
 
@@ -145,4 +163,4 @@ For `CONFIRMED`, the Notification Service calls Appointment, Patient, and Doctor
 
 ## Running and recording verification
 
-The Phase 2 collection contains runnable success and error cases; its presence is not evidence that the requests have been run. Use Postman's Collection Runner with MySQL and all five services running for the normal flow, then save or export the run results with the submission evidence. Run the skipped fault-injection requests separately because they require stopping a dependency.
+The combined collection contains runnable success and error cases; its presence is not evidence that the requests have been run. Use Postman's Collection Runner with MySQL and all five services running for the normal flow, then save or export the run results with the submission evidence. Run the skipped fault-injection requests separately because they require stopping a dependency.

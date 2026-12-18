@@ -10,10 +10,11 @@
 <c:url var="logoutUrl" value="/logout" />
 <c:url var="loginUrl" value="/login.jsp" />
 <c:url var="registerUrl" value="/register.jsp" />
+<c:set var="brandUrl" value="${not empty sessionScope.patient_id ? doctorsUrl : loginUrl}" />
 
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand-lockup" href="<c:out value='${doctorsUrl}' />">
+    <a class="brand-lockup" href="<c:out value='${brandUrl}' />">
       <span class="brand-mark" aria-hidden="true">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
           <path d="M12 5v14M5 12h14"/>
@@ -26,10 +27,10 @@
     </a>
 
     <nav class="nav-links" aria-label="Primary navigation">
-      <a class="nav-link <c:if test='${activeNav eq "doctors"}'>active</c:if>" href="<c:out value='${doctorsUrl}' />">Doctors</a>
-      <a class="nav-link <c:if test='${activeNav eq "doctor"}'>active</c:if>" href="<c:out value='${doctorDashboardUrl}' />">Doctor dashboard</a>
       <c:choose>
         <c:when test="${not empty sessionScope.patient_id}">
+          <a class="nav-link <c:if test='${activeNav eq "doctors"}'>active</c:if>" href="<c:out value='${doctorsUrl}' />">Doctors</a>
+          <a class="nav-link <c:if test='${activeNav eq "doctor"}'>active</c:if>" href="<c:out value='${doctorDashboardUrl}' />">Doctor dashboard</a>
           <a class="nav-link <c:if test='${activeNav eq "bookings"}'>active</c:if>" href="<c:out value='${myAppointmentsUrl}' />">My appointments</a>
           <span class="user-chip">
             <span class="user-dot" aria-hidden="true"></span>

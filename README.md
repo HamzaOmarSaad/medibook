@@ -147,12 +147,12 @@ This outputs `webapp/target/medibook.war`.
 
 ## 4. Postman Collections
 
-Import `postman/doctor-schedule-local-ready.postman_collection.json` to test Doctor & Schedule (`http://localhost:5002`) directly. See `postman/assignment-api-test-guide.md` for endpoint payloads and expected status codes.
+Import `postman/medibook-T2.postman_collection.json` for the combined Team 2 API verification. It covers the service health checks, registration and booking flow, cancellation, completion, patient history, doctor date filtering, and the no-date upcoming list. See `postman/assignment-api-test-guide.md` for run order, expected outcomes, and manual outage checks. `postman/doctor-schedule-local-ready.postman_collection.json` remains available for direct Doctor & Schedule testing.
 
 ## Phase 3 endpoints and end-to-end flow
 
 - Patient history: `GET http://localhost:5004/api/patients/{patient_id}/appointments` returns `{ "patient": {...}, "appointments": [...] }` and requires Appointment Service.
 - Patient web history and cancellation: sign in, then open `/medibook/my-appointments`. Confirmed visits can be cancelled; errors are shown on the shared error page.
-- Doctor daily list: `GET http://localhost:5001/api/appointments?doctor_id=1&date=YYYY-MM-DD` joins schedule details and patient names. The web dashboard is `/medibook/doctor-dashboard?doctor_id=1&date=YYYY-MM-DD`; confirmed visits can be marked completed.
+- Doctor appointment list: `GET http://localhost:5001/api/appointments?doctor_id=1&date=YYYY-MM-DD` joins schedule details and patient names for one date. Omit `date` to get the doctor's confirmed appointments from now onward, in schedule order. The web dashboard is `/medibook/doctor-dashboard?doctor_id=1`; its date filter is optional, and confirmed visits can be marked completed.
 
-For the full flow, start MySQL, all five Flask services, and Tomcat; register/sign in a patient, book an available slot, review history, cancel it, verify the slot is available in Doctor & Schedule, book that slot again, and complete the new appointment from the doctor dashboard. The two Postman collections `patient-service.postman_collection.json` and `medibook-2-phase2.postman_collection.json` provide the API checks; see the test guide for expected errors. Every service dependency call uses a three-second timeout and returns JSON `503 SERVICE_UNAVAILABLE` when the dependency cannot be reached.
+For the full flow, start MySQL, all five Flask services, and Tomcat; register/sign in a patient, book an available slot, review history, cancel it, verify the slot is available in Doctor & Schedule, book that slot again, and complete the new appointment from the doctor dashboard. The combined Postman collection covers the API flow; see the test guide for expected errors. Every service dependency call uses a three-second timeout and returns JSON `503 SERVICE_UNAVAILABLE` when the dependency cannot be reached.

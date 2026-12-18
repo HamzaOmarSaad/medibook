@@ -1,6 +1,7 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="t" tagdir="/WEB-INF/tags" %>
+<c:redirect url="/my-appointments" />
 <c:set var="clinicLabel" value="${not empty applicationScope.clinicName ? applicationScope.clinicName : 'MediBook'}" />
 <c:url var="cssUrl" value="/assets/styles.css"><c:param name="v" value="bookings-cards-2" /></c:url>
 <c:url var="doctorsUrl" value="/doctors" />

@@ -147,7 +147,7 @@ public final class ServletSupport {
     }
 
     public static String formatMoney(double amount) {
-        return String.format(Locale.US, "%.1f EGP", amount);
+        return String.format(Locale.US, "%.2f EGP", amount);
     }
 
     public static void forwardApiError(

@@ -27,7 +27,6 @@ public class SessionFilter implements Filter {
                 || "/login.jsp".equals(path)
                 || "/register.jsp".equals(path)
                 || "/error.jsp".equals(path)
-                || "/doctor-dashboard".equals(path)
                 || path.startsWith("/assets/");
 
         HttpSession session = req.getSession(false);

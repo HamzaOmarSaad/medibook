@@ -1,7 +1,7 @@
 # Service rules: SQL only on this service's own tables; parameterized SQL only (cursor.execute(sql, params)); conn.commit() after every INSERT/UPDATE; JSON everywhere; money rounded to 2 decimals; service calls use timeout=3 and return 503 if down.
 """Appointment service API and persistence helpers."""
 from contextlib import contextmanager
-from datetime import date, datetime
+from datetime import date, datetime, time
 import re
 
 from flask import Flask, jsonify, request
@@ -302,27 +302,38 @@ def list_appointments():
 
 
 def list_doctor_appointments(doctor_id_arg):
-    """Join this service's appointments with schedule and patient details."""
+    """Join appointments with schedule and patient details for a date or the upcoming list."""
     doctor_id = positive_id(doctor_id_arg, "doctor_id")
     date_arg = request.args.get("date")
-    if not isinstance(date_arg, str):
-        raise ApiError(400, "VALIDATION_ERROR", "date is required in YYYY-MM-DD format")
-    try:
-        requested_date = date.fromisoformat(date_arg)
-    except ValueError as exc:
-        raise ApiError(400, "VALIDATION_ERROR", "date must use YYYY-MM-DD format") from exc
-    if requested_date.isoformat() != date_arg:
-        raise ApiError(400, "VALIDATION_ERROR", "date must use YYYY-MM-DD format")
+    if date_arg is not None:
+        date_arg = date_arg.strip()
+    if not date_arg:
+        date_arg = None
+    if date_arg is not None:
+        try:
+            requested_date = date.fromisoformat(date_arg)
+        except ValueError as exc:
+            raise ApiError(400, "VALIDATION_ERROR", "date must use YYYY-MM-DD format") from exc
+        if requested_date.isoformat() != date_arg:
+            raise ApiError(400, "VALIDATION_ERROR", "date must use YYYY-MM-DD format")
 
     with database_cursor() as (_, cursor):
-        cursor.execute(
-            f"SELECT {APPOINTMENT_COLUMNS} FROM appointments "
-            "WHERE doctor_id = %s ORDER BY appointment_id",
-            (doctor_id,),
-        )
+        if date_arg is None:
+            cursor.execute(
+                f"SELECT {APPOINTMENT_COLUMNS} FROM appointments "
+                "WHERE doctor_id = %s AND status = 'CONFIRMED' ORDER BY appointment_id",
+                (doctor_id,),
+            )
+        else:
+            cursor.execute(
+                f"SELECT {APPOINTMENT_COLUMNS} FROM appointments "
+                "WHERE doctor_id = %s ORDER BY appointment_id",
+                (doctor_id,),
+            )
         appointments = [appointment_json(row) for row in cursor.fetchall()]
 
     enriched = []
+    now = datetime.now()
     for appointment in appointments:
         slot = dependent_request(
             "GET", config.DOCTOR_BASE_URL, f"/api/slots/{appointment['slot_id']}"
@@ -332,8 +343,21 @@ def list_doctor_appointments(doctor_id_arg):
         slot_date = slot.get("slot_date")
         if isinstance(slot_date, date):
             slot_date = slot_date.isoformat()
-        if slot_date != date_arg:
-            continue
+        slot_time = slot.get("start_time")
+        if date_arg is not None:
+            if slot_date != date_arg:
+                continue
+        else:
+            try:
+                appointment_at = datetime.combine(
+                    date.fromisoformat(slot_date), time.fromisoformat(slot_time)
+                )
+            except (TypeError, ValueError) as exc:
+                raise ApiError(
+                    503, "SERVICE_UNAVAILABLE", "Doctor service returned an invalid slot date or time"
+                ) from exc
+            if appointment_at <= now:
+                continue
         patient = dependent_request(
             "GET", config.PATIENT_BASE_URL,
             f"/api/patients/{appointment['patient_id']}",
@@ -343,10 +367,13 @@ def list_doctor_appointments(doctor_id_arg):
             "slot": {
                 "slot_id": slot.get("slot_id"),
                 "slot_date": slot_date,
-                "start_time": slot.get("start_time"),
+                "start_time": slot_time,
             },
             "patient_name": patient.get("name"),
         })
+    enriched.sort(key=lambda item: (
+        item["slot"]["slot_date"], item["slot"]["start_time"]
+    ))
     return jsonify(enriched), 200
 
 

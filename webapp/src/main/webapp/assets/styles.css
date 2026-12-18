@@ -1056,6 +1056,85 @@ select:focus-visible {
   gap: 1rem;
 }
 
+.booking-summary {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin: 0 0 .9rem .2rem;
+  color: var(--ink-secondary);
+  font-size: .9rem;
+}
+
+.booking-summary-count {
+  display: inline-grid;
+  min-width: 1.8rem;
+  min-height: 1.8rem;
+  place-items: center;
+  padding: 0 .45rem;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-pill);
+  background: var(--accent-tint);
+  color: var(--accent-hover);
+  font-size: .82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-filter {
+  display: flex;
+  align-items: flex-end;
+  gap: .85rem;
+  margin: 0 0 1.4rem;
+  padding: 1.1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-1);
+}
+
+.dashboard-filter-field {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: .4rem;
+  min-width: 0;
+}
+
+.dashboard-filter-field label {
+  color: var(--ink-secondary);
+  font-size: .82rem;
+  font-weight: 650;
+}
+
+.dashboard-filter .input {
+  width: 100%;
+  min-height: 44px;
+}
+
+.dashboard-filter-submit {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.dashboard-filter :disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+.booking-card-action {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
+  padding-top: .9rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.visit-reason-value {
+  color: var(--ink-secondary) !important;
+  font-weight: 500 !important;
+  font-variant-numeric: normal !important;
+}
+
 .booking-list-card {
   position: relative;
   overflow: hidden;
@@ -1199,6 +1278,23 @@ select:focus-visible {
 
   .booking-list-head {
     flex-direction: column;
+  }
+
+  .dashboard-filter {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .dashboard-filter-field {
+    flex-basis: auto;
+  }
+
+  .booking-card-action {
+    justify-content: stretch;
+  }
+
+  .booking-card-action .btn {
+    width: 100%;
   }
 }
 

@@ -19,22 +19,30 @@ public class MyAppointmentsServlet extends HttpServlet {
 
     public static final class AppointmentView {
         private final int appointmentId;
-        private final String doctorName, date, time, status, reason;
-        AppointmentView(JsonObject appointment, String doctorName, String date, String time) {
+        private final String doctorName, specialty, room, date, time, status, reason, bookedOn;
+        AppointmentView(JsonObject appointment, JsonObject doctor, JsonObject slot) {
             this.appointmentId = appointment.get("appointment_id").getAsInt();
-            this.doctorName = doctorName;
-            this.date = date;
-            this.time = time;
+            this.doctorName = string(doctor, "name");
+            this.specialty = string(doctor, "specialty");
+            this.room = string(doctor, "room");
+            this.date = string(slot, "slot_date");
+            this.time = string(slot, "start_time");
             this.status = appointment.get("status").getAsString();
             this.reason = appointment.has("reason") && !appointment.get("reason").isJsonNull()
-                    ? appointment.get("reason").getAsString() : "No reason provided";
+                    && !appointment.get("reason").getAsString().isBlank()
+                    ? appointment.get("reason").getAsString().trim() : "No reason provided";
+            String created = string(appointment, "created_at");
+            this.bookedOn = created.length() >= 10 ? created.substring(0, 10) : created;
         }
         public int getAppointmentId() { return appointmentId; }
         public String getDoctorName() { return doctorName; }
+        public String getSpecialty() { return specialty; }
+        public String getRoom() { return room; }
         public String getDate() { return date; }
         public String getTime() { return time; }
         public String getStatus() { return status; }
         public String getReason() { return reason; }
+        public String getBookedOn() { return bookedOn; }
     }
 
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse res)
@@ -64,13 +72,33 @@ public class MyAppointmentsServlet extends HttpServlet {
             int slotId = row.get("slot_id").getAsInt();
             ApiClient.Result doctor = api.get(doctorBase + "/api/doctors/" + doctorId);
             ApiClient.Result slot = api.get(doctorBase + "/api/slots/" + slotId);
-            String doctorName = doctor.status() == 200 && doctor.body().isJsonObject()
-                    ? doctor.body().getAsJsonObject().get("name").getAsString() : "Doctor #" + doctorId;
-            String date = slot.status() == 200 && slot.body().isJsonObject()
-                    ? slot.body().getAsJsonObject().get("slot_date").getAsString() : "Date unavailable";
-            String time = slot.status() == 200 && slot.body().isJsonObject()
-                    ? slot.body().getAsJsonObject().get("start_time").getAsString() : "Time unavailable";
-            appointments.add(new AppointmentView(row, doctorName, date, time));
+            if (doctor.unavailable() || doctor.status() >= 400) {
+                ServletSupport.forwardApiError(req, res, doctor,
+                        "/my-appointments", "Retry appointments");
+                return;
+            }
+            if (doctor.body() == null || !doctor.body().isJsonObject()
+                    || !doctor.body().getAsJsonObject().has("name")) {
+                ServletSupport.forwardError(req, res, 502, "INVALID_RESPONSE",
+                        "Doctor service returned an unexpected response.",
+                        "/my-appointments", "Retry appointments");
+                return;
+            }
+            if (slot.unavailable() || slot.status() >= 400) {
+                ServletSupport.forwardApiError(req, res, slot,
+                        "/my-appointments", "Retry appointments");
+                return;
+            }
+            if (slot.body() == null || !slot.body().isJsonObject()
+                    || !slot.body().getAsJsonObject().has("slot_date")
+                    || !slot.body().getAsJsonObject().has("start_time")) {
+                ServletSupport.forwardError(req, res, 502, "INVALID_RESPONSE",
+                        "Schedule service returned an unexpected response.",
+                        "/my-appointments", "Retry appointments");
+                return;
+            }
+            appointments.add(new AppointmentView(
+                    row, doctor.body().getAsJsonObject(), slot.body().getAsJsonObject()));
         }
         req.setAttribute("appointments", appointments);
         req.getRequestDispatcher("/my-appointments.jsp").forward(req, res);
@@ -97,5 +125,10 @@ public class MyAppointmentsServlet extends HttpServlet {
         Object id = req.getSession(false).getAttribute("patient_id");
         if (id instanceof Number) return ((Number) id).intValue();
         throw new ServletException("Authenticated patient session is missing");
+    }
+
+    private static String string(JsonObject object, String key) {
+        return object.has(key) && !object.get(key).isJsonNull()
+                ? object.get(key).getAsString() : "";
     }
 }
